@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Elastic Lens</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">E</span><div><strong>Elastic Lens</strong><small>Index explorer</small></div></div>
+    <div class="connection"><span id="statusDot"></span><div><strong id="statusText">Connecting…</strong><small id="clusterText">Elasticsearch</small></div></div>
+    <label class="side-label" for="indexFilter">INDICES</label>
+    <input id="indexFilter" class="filter" placeholder="Filter indices…">
+    <nav id="indexList" class="indices"><div class="empty">Loading indices…</div></nav>
+  </aside>
+
+  <main>
+    <header><div><p class="eyebrow">DATA EXPLORER</p><h1 id="pageTitle">Select an index</h1><p id="pageSubtitle">Choose an Elasticsearch index to inspect its documents.</p></div><button id="refreshButton" class="secondary">↻ Refresh</button></header>
+    <section id="stats" class="stats hidden"></section>
+    <section class="panel search-panel">
+      <div class="search-row"><select id="fieldSelect" disabled><option value="_all">All fields</option></select><div class="search-input-wrap"><input id="searchInput" list="fieldSuggestions" autocomplete="off" placeholder="Search documents…" disabled><datalist id="fieldSuggestions"></datalist><small id="searchHint">Search across every mapped field</small></div><button id="searchButton" disabled>Search</button><button id="addButton" class="accent" disabled>+ Add row</button></div>
+      <div class="sort-row"><strong>Sort results</strong><select id="sortField" disabled><option value="">Default relevance/order</option></select><select id="sortOrder" disabled><option value="asc">Ascending (lowest first)</option><option value="desc">Descending (highest first)</option></select><button id="applySort" class="secondary" disabled>Apply sort</button></div>
+      <div id="legalNavigator" class="legal-navigator hidden"><div><strong>Legal navigator</strong><small>Jump directly to an Act and section</small></div><input id="actTitleInput" list="actTitleSuggestions" autocomplete="off" placeholder="Type or select Act title…"><datalist id="actTitleSuggestions"></datalist><input id="sectionNumberInput" placeholder="Section, e.g. 12"><button id="goToSection">Go to section</button><button id="clearNavigator" class="secondary">Clear</button></div>
+      <div id="fieldChips" class="chips"></div>
+    </section>
+    <section class="panel table-panel">
+      <div id="tableWrap" class="table-wrap"><div class="welcome"><div class="welcome-icon">⌕</div><h2>Your indices, instantly visible</h2><p>Mappings and fields are detected automatically.</p></div></div>
+      <footer id="pagination" class="pagination hidden"><span id="resultCount"></span><div><button id="prevButton" class="secondary">Previous</button><span id="pageNumber"></span><button id="nextButton" class="secondary">Next</button></div></footer>
+    </section>
+  </main>
+
+  <dialog id="editorDialog"><form method="dialog" id="editorForm"><div class="dialog-head"><div><p class="eyebrow" id="dialogMode">NEW DOCUMENT</p><h2 id="dialogTitle">Add a row</h2></div><button value="cancel" class="icon-button">×</button></div><label>Document ID <span>(optional for new rows)</span><input id="documentId"></label><label>Document JSON<textarea id="documentJson" spellcheck="false"></textarea></label><p id="editorError" class="error"></p><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveButton" value="default">Save document</button></div></form></dialog>
+  <dialog id="viewDialog"><div class="viewer"><div class="dialog-head"><div><p class="eyebrow">FULL DOCUMENT</p><h2 id="viewTitle">Document</h2></div><button id="closeView" type="button" class="icon-button" aria-label="Close document viewer">×</button></div><pre id="viewJson"></pre><div class="dialog-actions"><button id="closeViewBottom" type="button" class="secondary">Close</button><button id="copyView" type="button" class="secondary">Copy JSON</button><button id="editFromView" type="button">Edit document</button></div></div></dialog>
+  <div id="toast" class="toast"></div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
