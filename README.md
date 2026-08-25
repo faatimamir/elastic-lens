@@ -5,7 +5,7 @@ A small Flask application for exploring and managing Elasticsearch data. It auto
 ## Run locally
 
 ```powershell
-cd "D:\Office\AI ATTORNEY\AI_Attorney\elasticsearch_visualizer"
+cd "elasticsearch_visualizer"
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
