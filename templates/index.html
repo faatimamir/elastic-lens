@@ -10,6 +10,11 @@
   <aside class="sidebar">
     <div class="brand" id="homeButton" role="button" tabindex="0" title="Back to dashboard"><span class="brand-mark">E</span><div><strong>Elastic Lens</strong><small>Elasticsearch explorer</small></div></div>
     <div class="connection"><span id="statusDot"></span><div><strong id="statusText">Connecting…</strong><small id="clusterText">Elasticsearch</small></div></div>
+    <div class="connection-picker">
+      <label for="connectionSelect">CLUSTER CONNECTION</label>
+      <select id="connectionSelect" aria-label="Active Elasticsearch connection"><option value="">Default (.env)</option></select>
+      <button id="addConnectionButton" type="button" class="connection-add">+ Add connection</button>
+    </div>
     <div class="side-heading"><label class="side-label" for="indexFilter">INDICES</label><span id="indexCount" class="side-count">—</span></div>
     <input id="indexFilter" class="filter" placeholder="Search indices…" autocomplete="off">
     <nav id="indexList" class="indices"><div class="empty">Loading indices…</div></nav>
@@ -83,6 +88,22 @@
 
   <dialog id="editorDialog"><form method="dialog" id="editorForm"><div class="dialog-head"><div><p class="eyebrow" id="dialogMode">NEW DOCUMENT</p><h2 id="dialogTitle">Add a document</h2></div><button value="cancel" class="icon-button">×</button></div><label>Document ID <span>(optional for new documents)</span><input id="documentId"></label><label>Document JSON<textarea id="documentJson" spellcheck="false"></textarea></label><p id="editorError" class="error"></p><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveButton" value="default">Save document</button></div></form></dialog>
   <dialog id="viewDialog"><div class="viewer"><div class="dialog-head"><div><p class="eyebrow">FULL DOCUMENT</p><h2 id="viewTitle">Document</h2></div><button id="closeView" type="button" class="icon-button" aria-label="Close document viewer">×</button></div><pre id="viewJson"></pre><div class="dialog-actions"><button id="closeViewBottom" type="button" class="secondary">Close</button><button id="copyView" type="button" class="secondary">Copy JSON</button><button id="editFromView" type="button">Edit document</button></div></div></dialog>
+  <dialog id="connectionDialog">
+    <form method="dialog" id="connectionForm">
+      <div class="dialog-head"><div><p class="eyebrow">CLUSTER SETUP</p><h2>Add connection</h2></div><button value="cancel" class="icon-button">×</button></div>
+      <label>Connection name<input id="connectionName" required maxlength="80" placeholder="Production cluster"></label>
+      <label>Elasticsearch URL<input id="connectionUrl" type="url" required placeholder="https://elasticsearch.example.com:9200"></label>
+      <label>Authentication<select id="connectionAuth"><option value="none">No authentication</option><option value="api_key">API key</option><option value="basic">Username and password</option></select></label>
+      <label id="connectionApiKeyWrap" class="hidden">API key<input id="connectionApiKey" type="password" autocomplete="new-password"></label>
+      <div id="connectionBasicWrap" class="hidden">
+        <label>Username<input id="connectionUsername" autocomplete="username"></label>
+        <label>Password<input id="connectionPassword" type="password" autocomplete="new-password"></label>
+      </div>
+      <p class="muted">Credentials are encrypted on the server. Set ELASTIC_LENS_ENCRYPTION_KEY before saving authenticated connections.</p>
+      <p id="connectionError" class="error"></p>
+      <div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveConnectionButton" value="default">Save connection</button></div>
+    </form>
+  </dialog>
   <div id="toast" class="toast"></div>
   <script src="/static/app.js"></script>
 </body>
