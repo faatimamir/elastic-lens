@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 import logging
+import json
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.elasticsearch import close_es_client, get_es_client
-from app.index_utils import get_index_fields, source_value, validate_index
+from app.index_utils import TEXT_TYPES, get_index_fields, source_value, validate_index
 
 logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -104,6 +105,39 @@ def to_http_exception(error: Exception) -> HTTPException:
     return HTTPException(status_code=500, detail="An unexpected server error occurred")
 
 
+def build_field_filter(field_info: dict[str, Any], operator: str, raw_value: Any) -> dict[str, Any]:
+    """Build a mapping-aware Elasticsearch filter for one field."""
+    field_name = field_info["name"]
+    exact_field = field_info.get("exact_field") or field_name
+    nested_path = field_info.get("nested_path")
+    field_type = field_info.get("type", "")
+    allowed = {"eq", "contains", "phrase", "gt", "gte", "lt", "lte", "exists", "missing"}
+    if operator not in allowed:
+        raise ValueError(f"Unsupported filter operator: {operator}")
+
+    if operator in {"exists", "missing"}:
+        clause = {"exists": {"field": field_name}}
+        if operator == "missing":
+            clause = {"bool": {"must_not": [clause]}}
+    elif operator == "eq":
+        target = exact_field if field_info.get("supports_exact") else field_name
+        if field_type == "text" and not field_info.get("supports_exact"):
+            raise ValueError(f"Field '{field_name}' has no keyword subfield for exact matching")
+        clause = {"term": {target: raw_value}}
+    elif operator in {"contains", "phrase"}:
+        if field_type not in TEXT_TYPES:
+            raise ValueError(f"'{operator}' is only available for text fields")
+        clause = {"match_phrase" if operator == "phrase" else "match": {field_name: raw_value}}
+    else:
+        if field_type not in {"byte", "short", "integer", "long", "unsigned_long", "half_float", "float", "double", "scaled_float", "date", "date_nanos"}:
+            raise ValueError(f"Range filters are not supported for {field_type or 'this'} fields")
+        clause = {"range": {field_name: {operator: raw_value}}}
+
+    if nested_path:
+        return {"nested": {"path": nested_path, "query": clause}}
+    return clause
+
+
 def fields_for(index: str) -> list[dict[str, Any]]:
     return get_index_fields(get_es_client(), validate_index(index))
 
@@ -134,6 +168,45 @@ def health() -> JSONResponse:
             status_code=503,
             content={"connected": False, "error": str(error)},
         )
+
+
+@app.get("/api/overview")
+def cluster_overview() -> dict[str, Any]:
+    """Return cluster and index metrics for the landing dashboard."""
+    try:
+        es = get_es_client()
+        health = es.cluster.health()
+        response = es.cat.indices(index="*,-.*", format="json", h="index,docs.count,store.size,health,status")
+        rows = list(getattr(response, "body", response))
+        rows.sort(key=lambda row: row.get("index", "").lower())
+        indices = []
+        total_docs = 0
+        total_bytes = 0
+        for row in rows:
+            docs = int(row.get("docs.count") or 0)
+            size_text = row.get("store.size") or "0b"
+            total_docs += docs
+            indices.append({
+                "name": row.get("index"),
+                "documents": docs,
+                "size": size_text,
+                "health": row.get("health", "unknown"),
+                "status": row.get("status", "unknown"),
+            })
+        stats = es.indices.stats(index="*,-.*", metric="store")
+        total_bytes = int(stats.get("_all", {}).get("total", {}).get("store", {}).get("size_in_bytes", 0))
+        return {
+            "cluster_name": health.get("cluster_name"),
+            "status": health.get("status", "unknown"),
+            "number_of_nodes": health.get("number_of_nodes", 0),
+            "active_shards": health.get("active_shards", 0),
+            "indices_count": len(indices),
+            "documents_count": total_docs,
+            "store_bytes": total_bytes,
+            "indices": indices,
+        }
+    except Exception as error:
+        raise to_http_exception(error) from error
 
 
 @app.get("/api/indices")
@@ -233,6 +306,8 @@ def list_documents(
     sort_order: str = "asc",
     act_title: str = "",
     section_number: str = "",
+    filters: str = "",
+    filter_logic: str = "and",
 ) -> dict[str, Any]:
     try:
         index = validate_index(index)
@@ -304,6 +379,32 @@ def list_documents(
         if navigator_filters:
             body = {"bool": {"must": [body], "filter": navigator_filters}}
 
+        if filters.strip():
+            try:
+                filter_items = json.loads(filters)
+            except json.JSONDecodeError as error:
+                raise ValueError("Filters must be valid JSON") from error
+            if not isinstance(filter_items, list) or len(filter_items) > 20:
+                raise ValueError("Provide between 1 and 20 filter rules")
+            clauses: list[dict[str, Any]] = []
+            for item in filter_items:
+                if not isinstance(item, dict):
+                    raise ValueError("Each filter must be an object")
+                field_info = find_field(str(item.get("field", "")))
+                if not field_info or not field_info.get("searchable"):
+                    raise ValueError(f"Unknown or unsupported filter field: {item.get('field', '')}")
+                operator = str(item.get("operator", "eq"))
+                raw_value = item.get("value")
+                if operator not in {"exists", "missing"} and (raw_value is None or raw_value == ""):
+                    raise ValueError(f"A value is required for '{operator}'")
+                clauses.append(build_field_filter(field_info, operator, raw_value))
+            if clauses:
+                if filter_logic.lower() == "or":
+                    body = {"bool": {"must": [body], "filter": [{"bool": {"should": clauses, "minimum_should_match": 1}}]}}
+                else:
+                    body = {"bool": {"must": [body], "filter": clauses}}
+
+
         search_options: dict[str, Any] = {
             "index": index,
             "query": body,
@@ -322,14 +423,10 @@ def list_documents(
             direction = sort_order.lower()
             if direction not in {"asc", "desc"}:
                 direction = "asc"
-            search_options["sort"] = [
-                {
-                    field_info["exact_field"]: {
-                        "order": direction,
-                        "missing": "_last",
-                    }
-                }
-            ]
+            sort_options: dict[str, Any] = {"order": direction, "missing": "_last"}
+            if field_info.get("nested_path"):
+                sort_options["nested"] = {"path": field_info["nested_path"]}
+            search_options["sort"] = [{field_info["exact_field"]: sort_options}]
 
         result = get_es_client().search(**search_options)
         hits = [

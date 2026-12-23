@@ -1,15 +1,19 @@
 # Elastic Lens
 
-**Elastic Lens** is a lightweight Elasticsearch explorer with a FastAPI backend and a browser-based interface. It discovers indices and mapped fields, searches documents, supports pagination and sorting, and provides JSON document create, replace, and delete operations.
+**Elastic Lens** is a browser-based Elasticsearch data explorer. It opens with a cluster dashboard showing index count, document count, storage usage, and cluster health. Select any visible index from the sidebar or dashboard to inspect its documents, search fields, apply mapping-aware filters, sort results, and manage JSON documents.
 
 The existing interface is kept intact; the Flask server has been replaced with FastAPI. API requests are validated with Pydantic, and interactive API documentation is available through Swagger UI.
 
 ## Features
 
+- Open with a cluster dashboard showing health, node count, active shards, index count, document count, and storage usage.
+- Search and open indices from the sidebar or dashboard table.
 - Automatically discover Elasticsearch indices and mapped fields.
 - Hide Elasticsearch system indices from the index list and reject direct access to hidden/system indices.
 - Search all fields or a selected mapped field.
-- Suggest field values and support exact-value filtering where mappings allow it.
+- Build multiple filters dynamically from each index mapping, with type-aware operators for text, keyword, numeric, date, and boolean fields.
+- Combine filters using AND or OR; remove individual filters or clear all filters.
+- Handle nested fields with Elasticsearch nested queries where mapping metadata identifies them.
 - Sort results by supported fields and paginate through documents.
 - Filter compatible legal indexes by Act title and section number.
 - View, create, replace, and delete documents as JSON.
@@ -32,8 +36,8 @@ The existing interface is kept intact; the Flask server has been replaced with F
 ### 1. Clone and enter the project
 
 ```bash
-git clone https://github.com/faatimamir/elasticsearch_visualizer.git
-cd elasticsearch_visualizer
+git clone https://github.com/faatimamir/elastic-lens.git
+cd elastic-lens
 ```
 
 ### 2. Create a virtual environment
