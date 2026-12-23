@@ -50,13 +50,18 @@ async function selectIndex(index){
   ['fieldSelect','searchInput','searchButton','addButton','sortField','sortOrder','filterField','filterOperator','filterValue','addFilter'].forEach(id=>$(id).disabled=false);
   try{state.fields=await api(`/api/indices/${encodeURIComponent(index)}/fields`);renderFields();await loadDocuments()}catch(e){showTableError(e.message)}
 }
+function fieldOptions(fields,{includeType=true}={}){
+  const groups=[['Document fields',fields.filter(f=>!f.name.startsWith('metadata.'))],['Metadata fields',fields.filter(f=>f.name.startsWith('metadata.'))]];
+  return groups.filter(([,items])=>items.length).map(([label,items])=>`<optgroup label="${label}">${items.map(f=>{const shortName=f.name.startsWith('metadata.')?f.name.slice(9):f.name;return `<option value="${escapeHtml(f.name)}">${escapeHtml(shortName)}${includeType?` · ${escapeHtml(f.type)}`:''}</option>`}).join('')}</optgroup>`).join('');
+}
 function renderFields(){
   const searchable=state.fields.filter(f=>f.searchable);
-  $('fieldSelect').innerHTML='<option value="_all">All fields</option>'+searchable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} (${escapeHtml(f.type)})</option>`).join('');
-  $('filterField').innerHTML='<option value="">Select a field…</option>'+searchable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} · ${escapeHtml(f.type)}</option>`).join('');
+  $('fieldSelect').innerHTML='<option value="_all">All fields</option>'+fieldOptions(searchable);
+  $('filterField').innerHTML='<option value="">Select a field…</option>'+fieldOptions(searchable);
   const sortable=state.fields.filter(f=>f.sortable);
-  $('sortField').innerHTML='<option value="">Default order</option>'+sortable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)}</option>`).join('');
-  $('fieldChips').innerHTML=state.fields.slice(0,24).map(f=>`<span class="chip">${escapeHtml(f.name)} <b>${escapeHtml(f.type)}</b></span>`).join('')+(state.fields.length>24?`<span class="chip">+${state.fields.length-24} more</span>`:'');
+  $('sortField').innerHTML='<option value="">Default order</option>'+fieldOptions(sortable);
+  $('sortOrder').disabled=true;
+  $('fieldChips').innerHTML=`<span class="field-summary">${state.fields.length} mapped fields available</span>`;
   $('pageSubtitle').textContent=`${state.fields.length} mapped fields · ${state.indices.find(i=>i.name===state.index)?.documents?.toLocaleString()||0} documents`;
   updateOperatorOptions();
 }
@@ -133,7 +138,7 @@ $('filterValue').onkeydown=e=>{if(e.key==='Enter')addCurrentFilter()};
 $('addFilter').onclick=addCurrentFilter;
 $('clearFilters').onclick=()=>{state.filters=[];state.page=1;renderActiveFilters();loadDocuments()};
 $('filterLogic').onchange=()=>{state.page=1;loadDocuments()};
-$('sortField').onchange=()=>{state.page=1;loadDocuments()};
+$('sortField').onchange=()=>{$('sortOrder').disabled=!$('sortField').value;state.page=1;loadDocuments()};
 $('sortOrder').onchange=()=>{state.page=1;loadDocuments()};
 $('addButton').onclick=()=>openEditor();
 $('editorForm').onsubmit=saveDocument;
