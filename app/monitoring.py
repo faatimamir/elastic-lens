@@ -16,6 +16,9 @@ ALLOWED_METRICS = {
     "documents_count",
     "indices_count",
     "active_shards",
+    "indexing_total",
+    "search_total",
+    "avg_query_ms",
 }
 ALLOWED_OPERATORS = {"gt", "gte", "lt", "lte", "eq"}
 
@@ -105,6 +108,9 @@ def _metric_values(snapshot: dict[str, Any]) -> dict[str, float | None]:
         "documents_count": _number(snapshot.get("documents_count")),
         "indices_count": _number(snapshot.get("indices_count")),
         "active_shards": _number(snapshot.get("active_shards")),
+        "indexing_total": _number(snapshot.get("indexing_total")),
+        "search_total": _number(snapshot.get("search_total")),
+        "avg_query_ms": _number(snapshot.get("avg_query_ms")),
     }
 
 
