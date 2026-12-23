@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [master, feature/fastapi-migration]
+    branches: [master, feature/fastapi-migration, "feat/pypi-package-cli"]
   pull_request:
     branches: [master]
 
@@ -25,3 +25,9 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Run tests
         run: python -m pytest -q
+      - name: Build package distributions
+        run: python -m build
+      - name: Install built wheel
+        run: python -m pip install --no-deps dist/*.whl
+      - name: Check CLI entry point
+        run: elastic-lens --version
