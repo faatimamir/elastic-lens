@@ -81,7 +81,7 @@ def export_documents(
         if format != "csv":
             raise ValueError("Export format must be json or csv")
         field_names = sorted(
-            {key for doc in documents for key in doc["_source"].keys()}
+            {key for doc in documents for key in doc["_source"].keys() if key != "_id"}
         )
         output = io.StringIO(newline="")
         writer = csv.DictWriter(output, fieldnames=["_id", *field_names], extrasaction="ignore")
@@ -90,7 +90,10 @@ def export_documents(
             row = {"_id": doc["_id"]}
             for field in field_names:
                 value = doc["_source"].get(field)
-                row[field] = json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else value
+                cell = json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else value
+                if isinstance(cell, str) and cell.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+                    cell = "'" + cell
+                row[field] = cell
             writer.writerow(row)
         return Response(
             content=output.getvalue(),
