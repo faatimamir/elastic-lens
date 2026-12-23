@@ -138,6 +138,26 @@ def build_field_filter(field_info: dict[str, Any], operator: str, raw_value: Any
     return clause
 
 
+
+def mapping_has_vector_fields(mapping: dict[str, Any]) -> bool:
+    """Return whether an index mapping declares a supported vector field."""
+    vector_types = {"dense_vector", "sparse_vector", "knn_vector"}
+
+    def contains_vector(properties: dict[str, Any]) -> bool:
+        for details in properties.values():
+            if not isinstance(details, dict):
+                continue
+            if details.get("type") in vector_types:
+                return True
+            if contains_vector(details.get("properties", {})):
+                return True
+            if contains_vector(details.get("fields", {})):
+                return True
+        return False
+
+    return contains_vector(mapping.get("mappings", {}).get("properties", {}))
+
+
 def fields_for(index: str) -> list[dict[str, Any]]:
     return get_index_fields(get_es_client(), validate_index(index))
 
@@ -186,12 +206,27 @@ def cluster_overview() -> dict[str, Any]:
             docs = int(row.get("docs.count") or 0)
             size_text = row.get("store.size") or "0b"
             total_docs += docs
+            index_name = row.get("index")
+            try:
+                mapping_response = es.indices.get_mapping(index=index_name)
+                index_mapping = mapping_response.get(index_name)
+                if index_mapping is None and len(mapping_response) == 1:
+                    index_mapping = next(iter(mapping_response.values()))
+                has_vector = (
+                    mapping_has_vector_fields(index_mapping)
+                    if index_mapping is not None
+                    else None
+                )
+            except Exception:
+                logger.info("Could not inspect vector mapping for index %s", index_name)
+                has_vector = None
             indices.append({
-                "name": row.get("index"),
+                "name": index_name,
                 "documents": docs,
                 "size": size_text,
                 "health": row.get("health", "unknown"),
                 "status": row.get("status", "unknown"),
+                "has_vector": has_vector,
             })
         stats = es.indices.stats(index="*,-.*", metric="store")
         total_bytes = int(stats.get("_all", {}).get("total", {}).get("store", {}).get("size_in_bytes", 0))
@@ -220,6 +255,17 @@ def list_indices() -> list[dict[str, Any]]:
         rows = list(getattr(response, "body", response))
         rows.sort(key=lambda row: row["index"].lower())
         return rows
+    except Exception as error:
+        raise to_http_exception(error) from error
+
+
+@app.delete("/api/indices/{index}")
+def delete_index(index: str) -> dict[str, Any]:
+    """Permanently delete one validated, non-system Elasticsearch index."""
+    try:
+        index = validate_index(index)
+        get_es_client().indices.delete(index=index)
+        return {"deleted": True, "index": index}
     except Exception as error:
         raise to_http_exception(error) from error
 
