@@ -1270,3 +1270,17 @@ main { margin-left: var(--sidebar-width); }
   main { margin-left: 0; }
   .sidebar-resizer { display: none; }
 }
+
+
+/* Index actions and vector mapping indicators */
+.index-entry { display:flex; align-items:stretch; gap:4px; min-width:0; }
+.index-entry .index-item { flex:1 1 auto; min-width:0; }
+.index-meta { display:flex; flex:0 0 auto; align-items:center; gap:6px; }
+.vector-badge { display:inline-flex; align-items:center; padding:3px 6px; border:1px solid transparent; border-radius:5px; font-size:8px; line-height:1.2; font-weight:750; white-space:nowrap; }
+.vector-badge.has-vector { color:#8ee3c4; background:#153b38; border-color:#24594e; }
+.vector-badge.no-vector { color:#9ba8bb; background:#263246; border-color:#344158; }
+.vector-badge.vector-unknown { color:#f0c77c; background:#443821; border-color:#66512d; }
+.index-delete { flex:0 0 29px; align-self:center; min-height:29px; width:29px; padding:0; border:1px solid transparent; background:transparent; color:#8995aa; box-shadow:none; font-size:17px; line-height:1; opacity:.72; }
+.index-delete:hover:not(:disabled) { background:#482631; border-color:#713747; color:#ff9ba7; box-shadow:none; }
+.index-entry:hover .index-delete, .index-delete:focus-visible { opacity:1; }
+@media(max-width:760px) { .index-entry { flex:0 1 auto; max-width:100%; } .index-entry .index-item { width:auto; } }
