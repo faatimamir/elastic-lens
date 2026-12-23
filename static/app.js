@@ -80,7 +80,7 @@ function renderDashboard(){
     ['Cluster',d.cluster_name||'—'],['Nodes',metricValue(d.number_of_nodes)],['Data nodes',metricValue(d.number_of_data_nodes)],['Active shards',metricValue(d.active_shards)],['Primary shards',metricValue(d.active_primary_shards)],['Unassigned shards',metricValue(d.unassigned_shards)],['Relocating',metricValue(d.relocating_shards)],['Initializing',metricValue(d.initializing_shards)]
   ].map(([k,v])=>`<div><small>${k}</small><strong>${escapeHtml(v)}</strong></div>`).join('');
   $('resourceMetrics').innerHTML=
-    resourceCard('Elasticsearch storage',d.storage_total_bytes===null||d.storage_total_bytes===undefined?null:d.storage_total_bytes-d.storage_available_bytes,d.storage_total_bytes)+
+    resourceCard('Elasticsearch storage',d.storage_total_bytes===null||d.storage_total_bytes===undefined||d.storage_available_bytes===null||d.storage_available_bytes===undefined?null:d.storage_total_bytes-d.storage_available_bytes,d.storage_total_bytes)+
     resourceCard('JVM heap',d.heap_used_bytes,d.heap_max_bytes);
   const shards=d.shard_counts||{};
   $('shardMetrics').innerHTML=[
