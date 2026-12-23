@@ -1,5 +1,9 @@
 # Elastic Lens
 
+[![PyPI version](https://img.shields.io/pypi/v/elastic-lens)](https://pypi.org/project/elastic-lens/) [![Python versions](https://img.shields.io/pypi/pyversions/elastic-lens)](https://pypi.org/project/elastic-lens/)
+
+**Python package:** [elastic-lens on PyPI](https://pypi.org/project/elastic-lens/) · **Downloads:** [GitHub Releases](https://github.com/faatimamir/elastic-lens/releases)
+
 **Elastic Lens** is a browser-based Elasticsearch data explorer. It opens with a cluster dashboard showing index count, document count, storage usage, and cluster health. Select any visible index from the sidebar or dashboard to inspect its documents, search fields, apply mapping-aware filters, sort results, and manage JSON documents.
 
 The existing interface is kept intact; the Flask server has been replaced with FastAPI. API requests are validated with Pydantic, and interactive API documentation is available through Swagger UI.
@@ -30,6 +34,8 @@ The existing interface is kept intact; the Flask server has been replaced with F
 - **Configuration:** python-dotenv
 
 ## Install as a Python package
+
+Elastic Lens is published on [PyPI](https://pypi.org/project/elastic-lens/). Install it with pip; the latest version and available distribution files are listed on the [PyPI project page](https://pypi.org/project/elastic-lens/). Pre-built wheel and source distribution files are also available from [GitHub Releases](https://github.com/faatimamir/elastic-lens/releases).
 
 Install the core library:
 
