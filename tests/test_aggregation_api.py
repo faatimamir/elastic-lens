@@ -6,8 +6,8 @@ from app import aggregation_api
 
 def test_aggregation_builder_creates_terms_and_stats(monkeypatch):
     fields = [
-        {"name": "category", "type": "keyword", "exact_field": "category", "supports_exact": True},
-        {"name": "price", "type": "float", "exact_field": "price", "supports_exact": True},
+        {"name": "category", "type": "keyword", "exact_field": "category", "supports_exact": True, "aggregatable": True},
+        {"name": "price", "type": "float", "exact_field": "price", "supports_exact": True, "aggregatable": True},
     ]
 
     class FakeElasticsearch:
