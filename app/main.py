@@ -212,6 +212,8 @@ def cluster_overview() -> dict[str, Any]:
             for shard in list(getattr(shard_response, "body", shard_response)):
                 name = shard.get("index")
                 state_name = str(shard.get("state", "")).lower()
+                if state_name == "started":
+                    state_name = "active"
                 if state_name in shard_counts:
                     shard_counts[state_name] += 1
                 if name:
