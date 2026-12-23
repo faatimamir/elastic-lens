@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from app.monitoring import _database_path
+from app.storage import database_path
 
 
 def _fernet() -> Fernet:
@@ -28,7 +28,7 @@ def _fernet() -> Fernet:
 
 
 def _connect() -> sqlite3.Connection:
-    db = sqlite3.connect(_database_path(), timeout=10)
+    db = sqlite3.connect(database_path(), timeout=10)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.execute(
