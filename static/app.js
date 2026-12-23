@@ -496,3 +496,10 @@ $('testConnectionButton').onclick=async()=>{
   }catch(error){toast('Connection test failed: '+error.message)}
   finally{button.disabled=false;button.textContent='Test selected connection'}
 };
+
+$('collectMetricsButton').onclick=async()=>{
+  const button=$('collectMetricsButton');button.disabled=true;button.textContent='Collecting…';
+  try{await api('/api/monitoring/collect',{method:'POST'});await loadMonitoring();toast('Monitoring snapshot saved')}
+  catch(error){toast('Could not collect metrics: '+error.message)}
+  finally{button.disabled=false;button.textContent='Collect now'}
+};
