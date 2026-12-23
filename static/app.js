@@ -47,7 +47,7 @@ async function selectIndex(index){
   state.index=index;state.page=1;state.filters=[];renderIndices();
   $('dashboardView').classList.add('hidden');$('explorerView').classList.remove('hidden');
   $('pageEyebrow').textContent='INDEX EXPLORER';$('pageTitle').textContent=index;$('pageSubtitle').textContent='Loading mapping and documents…';
-  ['fieldSelect','searchInput','searchButton','addButton','sortField','sortOrder','filterField','filterOperator','filterValue','addFilter'].forEach(id=>$(id).disabled=false);
+  ['fieldSelect','searchInput','searchButton','addButton','sortField','filterField','filterOperator','filterValue','addFilter'].forEach(id=>$(id).disabled=false);
   try{state.fields=await api(`/api/indices/${encodeURIComponent(index)}/fields`);renderFields();await loadDocuments()}catch(e){showTableError(e.message)}
 }
 function renderFields(){
@@ -55,7 +55,9 @@ function renderFields(){
   $('fieldSelect').innerHTML='<option value="_all">All fields</option>'+searchable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} (${escapeHtml(f.type)})</option>`).join('');
   $('filterField').innerHTML='<option value="">Select a field…</option>'+searchable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} · ${escapeHtml(f.type)}</option>`).join('');
   const sortable=state.fields.filter(f=>f.sortable);
-  $('sortField').innerHTML='<option value="">Default order</option>'+sortable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)}</option>`).join('');
+  $('sortField').innerHTML='<option value="">Default order (no sorting)</option>'+sortable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} · ${escapeHtml(f.type)}</option>`).join('');
+  $('sortOrder').disabled=!$('sortField').value;
+  $('fieldCount').textContent=`${state.fields.length} fields`;
   $('fieldChips').innerHTML=state.fields.slice(0,24).map(f=>`<span class="chip">${escapeHtml(f.name)} <b>${escapeHtml(f.type)}</b></span>`).join('')+(state.fields.length>24?`<span class="chip">+${state.fields.length-24} more</span>`:'');
   $('pageSubtitle').textContent=`${state.fields.length} mapped fields · ${state.indices.find(i=>i.name===state.index)?.documents?.toLocaleString()||0} documents`;
   updateOperatorOptions();
@@ -133,7 +135,7 @@ $('filterValue').onkeydown=e=>{if(e.key==='Enter')addCurrentFilter()};
 $('addFilter').onclick=addCurrentFilter;
 $('clearFilters').onclick=()=>{state.filters=[];state.page=1;renderActiveFilters();loadDocuments()};
 $('filterLogic').onchange=()=>{state.page=1;loadDocuments()};
-$('sortField').onchange=()=>{state.page=1;loadDocuments()};
+$('sortField').onchange=()=>{$('sortOrder').disabled=!$('sortField').value;state.page=1;loadDocuments()};
 $('sortOrder').onchange=()=>{state.page=1;loadDocuments()};
 $('addButton').onclick=()=>openEditor();
 $('editorForm').onsubmit=saveDocument;

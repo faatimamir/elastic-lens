@@ -57,8 +57,16 @@
           </div>
           <div class="filter-footer"><label>Combine filters <select id="filterLogic"><option value="and">Match all (AND)</option><option value="or">Match any (OR)</option></select></label><div id="activeFilters" class="active-filters"><span class="muted">No filters applied</span></div></div>
         </div>
-        <div class="sort-row"><strong>Sort by</strong><select id="sortField" disabled><option value="">Default order</option></select><select id="sortOrder" disabled><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
-        <div id="fieldChips" class="chips"></div>
+        <div class="sort-controls" aria-label="Document sorting">
+          <div class="sort-heading"><strong>Sort documents</strong><small>Choose which field to order by.</small></div>
+          <label class="sort-control"><span>Sort field</span><select id="sortField" aria-label="Sort field" disabled><option value="">Default order (no sorting)</option></select></label>
+          <label class="sort-control"><span>Direction</span><select id="sortOrder" aria-label="Sort direction" disabled><option value="asc">Ascending · A–Z / low–high</option><option value="desc">Descending · Z–A / high–low</option></select></label>
+        </div>
+        <div class="field-map">
+          <div class="field-map-heading"><strong>Mapped fields</strong><span id="fieldCount"></span></div>
+          <p>Fields available in this index. Nested fields keep their full path, such as <code>metadata.template_id</code>.</p>
+          <div id="fieldChips" class="chips"></div>
+        </div>
       </section>
       <section class="panel table-panel">
         <div id="tableWrap" class="table-wrap"><div class="welcome"><h2>Loading documents…</h2></div></div>
