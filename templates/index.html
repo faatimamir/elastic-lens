@@ -98,7 +98,7 @@
     </section>
   </main>
 
-  <dialog id="editorDialog"><form method="dialog" id="editorForm"><div class="dialog-head"><div><p class="eyebrow" id="dialogMode">NEW DOCUMENT</p><h2 id="dialogTitle">Add a document</h2></div><button value="cancel" class="icon-button">×</button></div><label>Document ID <span>(optional for new documents)</span><input id="documentId"></label><label>Document JSON<textarea id="documentJson" spellcheck="false"></textarea></label><p id="editorError" class="error"></p><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveButton" value="default">Save document</button></div></form></dialog>
+  <dialog id="editorDialog"><form method="dialog" id="editorForm"><div class="dialog-head"><div><p class="eyebrow" id="dialogMode">NEW DOCUMENT</p><h2 id="dialogTitle">Add a document</h2></div><button type="submit" formnovalidate value="cancel" class="icon-button" aria-label="Close connection dialog">×</button></div><label>Document ID <span>(optional for new documents)</span><input id="documentId"></label><label>Document JSON<textarea id="documentJson" spellcheck="false"></textarea></label><p id="editorError" class="error"></p><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveButton" value="default">Save document</button></div></form></dialog>
   <dialog id="viewDialog"><div class="viewer"><div class="dialog-head"><div><p class="eyebrow">FULL DOCUMENT</p><h2 id="viewTitle">Document</h2></div><button id="closeView" type="button" class="icon-button" aria-label="Close document viewer">×</button></div><pre id="viewJson"></pre><div class="dialog-actions"><button id="closeViewBottom" type="button" class="secondary">Close</button><button id="copyView" type="button" class="secondary">Copy JSON</button><button id="editFromView" type="button">Edit document</button></div></div></dialog>
   <dialog id="connectionDialog">
     <form method="dialog" id="connectionForm">
@@ -113,7 +113,7 @@
       </div>
       <p class="muted">Credentials are encrypted on the server. Set ELASTIC_LENS_ENCRYPTION_KEY before saving authenticated connections.</p>
       <p id="connectionError" class="error"></p>
-      <div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveConnectionButton" value="default">Save connection</button></div>
+      <div class="dialog-actions"><button type="submit" formnovalidate value="cancel" class="secondary">Cancel</button><button id="saveConnectionButton" value="default">Save connection</button></div>
     </form>
   </dialog>
   <div id="toast" class="toast"></div>
