@@ -1,0 +1,33 @@
+"""Standalone collector for historical Elasticsearch metrics.
+
+Run one collector process per Elastic Lens installation:
+    python -m app.monitoring_worker
+"""
+
+import logging
+import os
+import time
+
+from app.main import cluster_overview
+from app.monitoring import record_snapshot
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+logger = logging.getLogger(__name__)
+
+
+def run() -> None:
+    interval = max(15, int(os.getenv("ELASTIC_LENS_MONITOR_INTERVAL_SECONDS", "60")))
+    retention = max(1, int(os.getenv("ELASTIC_LENS_MONITOR_RETENTION_DAYS", "30")))
+    logger.info("Starting Elastic Lens metrics collector (interval=%ss)", interval)
+    while True:
+        try:
+            snapshot = cluster_overview()
+            record_snapshot(snapshot, retention_days=retention)
+            logger.debug("Recorded monitoring snapshot for %s", snapshot.get("cluster_name"))
+        except Exception:
+            logger.exception("Monitoring collection failed; will retry")
+        time.sleep(interval)
+
+
+if __name__ == "__main__":
+    run()
