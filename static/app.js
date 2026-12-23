@@ -85,7 +85,8 @@ function addCurrentFilter(){
 }
 function coerceValue(field,value){
   if(field.type==='boolean'){if(!['true','false'].includes(value.toLowerCase()))throw new Error('Boolean values must be true or false');return value.toLowerCase()==='true'}
-  if(['byte','short','integer','long','unsigned_long','half_float','float','double','scaled_float'].includes(field.type)){const n=Number(value);return Number.isNaN(n)?value:n}
+  if(['long','unsigned_long'].includes(field.type))return value;
+  if(['byte','short','integer','half_float','float','double','scaled_float'].includes(field.type)){const n=Number(value);if(!Number.isFinite(n))throw new Error('Enter a valid number for this field');return n}
   return value;
 }
 function renderActiveFilters(){
