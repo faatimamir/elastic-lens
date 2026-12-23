@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -230,6 +231,10 @@ def create_alert_rule(
         raise ValueError("Unsupported alert comparison")
     if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
         raise ValueError("Alert threshold must be a number")
+    if not math.isfinite(float(threshold)) or threshold < 0:
+        raise ValueError("Alert threshold must be a finite, non-negative number")
+    if metric in {"storage_used_percent", "heap_used_percent"} and threshold > 100:
+        raise ValueError("Percentage alert thresholds must be between 0 and 100")
     with _connect() as db:
         cursor = db.execute(
             "INSERT INTO alert_rules(name, metric, operator, threshold, created_at, connection_id) VALUES (?, ?, ?, ?, ?, ?)",
