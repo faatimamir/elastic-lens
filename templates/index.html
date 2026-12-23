@@ -28,11 +28,25 @@
         <div class="stat skeleton"></div><div class="stat skeleton"></div><div class="stat skeleton"></div><div class="stat skeleton"></div>
       </div>
       <section class="panel cluster-panel">
-        <div class="section-heading"><div><h2>Cluster status</h2><p>Health and resource information from the connected cluster.</p></div><span id="clusterHealthBadge" class="health-badge">Checking</span></div>
+        <div class="section-heading"><div><h2>Cluster health</h2><p>Live status, node count, and shard allocation.</p></div><span id="clusterHealthBadge" class="health-badge">Checking</span></div>
         <div id="clusterDetails" class="cluster-details"><span>Loading cluster information…</span></div>
       </section>
+      <div class="dashboard-grid">
+        <section class="panel resource-panel">
+          <div class="section-heading"><div><h2>Resource usage</h2><p>Storage and JVM heap reported by the cluster.</p></div></div>
+          <div id="resourceMetrics" class="resource-metrics"><span class="muted">Loading resource metrics…</span></div>
+        </section>
+        <section class="panel shard-panel">
+          <div class="section-heading"><div><h2>Shard allocation</h2><p>Current shard states across visible indices.</p></div></div>
+          <div id="shardMetrics" class="shard-metrics"><span class="muted">Loading shard metrics…</span></div>
+        </section>
+      </div>
+      <section class="panel activity-panel">
+        <div class="section-heading"><div><h2>Index activity</h2><p>Cumulative indexing and search operations reported by Elasticsearch since node/index counters began.</p></div><span class="metric-note">Cumulative counters · not a time series</span></div>
+        <div id="activityMetrics" class="activity-metrics"><span class="muted">Loading activity metrics…</span></div>
+      </section>
       <section class="panel index-panel">
-        <div class="section-heading"><div><h2>Your indices</h2><p>Choose an index to open its documents and filters.</p></div><span id="indexTableCount" class="muted-count"></span></div>
+        <div class="section-heading"><div><h2>Index management & performance</h2><p>Inspect index health, storage, shards, indexing throughput counters, and search latency.</p></div><span id="indexTableCount" class="muted-count"></span></div>
         <div class="table-wrap dashboard-table-wrap" id="dashboardTable">
           <div class="welcome"><h2>Loading indices…</h2></div>
         </div>

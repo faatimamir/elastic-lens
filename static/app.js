@@ -56,23 +56,49 @@ async function deleteIndex(index){
   }
 }
 
+function metricValue(value){return value===null||value===undefined?'—':Number(value).toLocaleString()}
+function metricBar(label,value,max,detail=''){
+  const pct=max>0?Math.max(2,Math.min(100,value/max*100)):0;
+  return `<div class="activity-row"><div class="activity-label"><span>${escapeHtml(label)}</span><strong>${Number(value||0).toLocaleString()}</strong></div><div class="activity-track"><span style="width:${pct}%"></span></div><small>${escapeHtml(detail)}</small></div>`;
+}
+function resourceCard(label,used,total,unit='bytes'){
+  if(used===null||used===undefined||total===null||total===undefined||Number(total)<=0)return `<div class="resource-item"><div><span>${label}</span><strong>Unavailable</strong></div><small>Not reported by this cluster</small></div>`;
+  const pct=Math.max(0,Math.min(100,Number(used)/Number(total)*100));
+  return `<div class="resource-item"><div><span>${label}</span><strong>${bytes(used)} / ${bytes(total)}</strong></div><div class="resource-track"><span style="width:${pct}%"></span></div><small>${pct.toFixed(1)}% used</small></div>`;
+}
 function renderDashboard(){
   const d=state.overview;if(!d)return;
-  $('pageEyebrow').textContent='CLUSTER OVERVIEW';$('pageTitle').textContent='Dashboard';$('pageSubtitle').textContent='Your Elasticsearch data at a glance.';
+  $('pageEyebrow').textContent='CLUSTER OVERVIEW';$('pageTitle').textContent='Dashboard';$('pageSubtitle').textContent='Monitor cluster health, resources, shard allocation, and index performance.';
   $('dashboardStats').innerHTML=[
-    ['Total indices',Number(d.indices_count||0).toLocaleString(),'Available data collections'],
-    ['Total documents',Number(d.documents_count||0).toLocaleString(),'Across all visible indices'],
-    ['Storage used',bytes(d.store_bytes),'Primary and replica store'],
-    ['Cluster health',(d.status||'unknown').toUpperCase(),`${d.number_of_nodes||0} connected nodes`,healthClass(d.status)]
+    ['Indices',Number(d.indices_count||0).toLocaleString(),'Visible non-system indices'],
+    ['Documents',Number(d.documents_count||0).toLocaleString(),'Across visible indices'],
+    ['Storage',bytes(d.store_bytes),'Index store, including replicas'],
+    ['Cluster health',(d.status||'unknown').toUpperCase(),`${d.number_of_nodes||0} nodes · ${d.number_of_data_nodes||0} data nodes`,healthClass(d.status)]
   ].map(([label,value,note,tone])=>`<div class="stat"><small>${label}</small><strong class="${tone||''}">${escapeHtml(value)}</strong><span>${escapeHtml(note)}</span></div>`).join('');
   $('clusterHealthBadge').className=`health-badge ${healthClass(d.status)}`;$('clusterHealthBadge').textContent=(d.status||'unknown').toUpperCase();
   $('clusterDetails').innerHTML=[
-    ['Cluster',d.cluster_name||'—'],['Nodes',Number(d.number_of_nodes||0).toLocaleString()],['Active shards',Number(d.active_shards||0).toLocaleString()],['Visible indices',Number(d.indices_count||0).toLocaleString()]
+    ['Cluster',d.cluster_name||'—'],['Nodes',metricValue(d.number_of_nodes)],['Data nodes',metricValue(d.number_of_data_nodes)],['Active shards',metricValue(d.active_shards)],['Primary shards',metricValue(d.active_primary_shards)],['Unassigned shards',metricValue(d.unassigned_shards)],['Relocating',metricValue(d.relocating_shards)],['Initializing',metricValue(d.initializing_shards)]
   ].map(([k,v])=>`<div><small>${k}</small><strong>${escapeHtml(v)}</strong></div>`).join('');
+  $('resourceMetrics').innerHTML=
+    resourceCard('Elasticsearch storage',d.storage_total_bytes===null||d.storage_total_bytes===undefined||d.storage_available_bytes===null||d.storage_available_bytes===undefined?null:d.storage_total_bytes-d.storage_available_bytes,d.storage_total_bytes)+
+    resourceCard('JVM heap',d.heap_used_bytes,d.heap_max_bytes);
+  const shards=d.shard_counts||{};
+  $('shardMetrics').innerHTML=[
+    ['Active',d.active_shards??shards.active??0,'active'],
+    ['Relocating',d.relocating_shards??shards.relocating??0,'relocating'],
+    ['Initializing',d.initializing_shards??shards.initializing??0,'initializing'],
+    ['Unassigned',d.unassigned_shards??shards.unassigned??0,'unassigned']
+  ].map(([label,value,tone])=>`<div class="shard-item"><span class="shard-dot ${tone}"></span><span>${label}</span><strong>${metricValue(value)}</strong></div>`).join('');
+  const activity=[...(state.indices||[])].sort((a,b)=>(b.indexing_total||0)-(a.indexing_total||0)).slice(0,5);
+  const searches=[...(state.indices||[])].sort((a,b)=>(b.search_total||0)-(a.search_total||0)).slice(0,5);
+  const maxIndex=Math.max(1,...activity.map(x=>x.indexing_total||0));
+  const maxSearch=Math.max(1,...searches.map(x=>x.search_total||0));
+  $('activityMetrics').innerHTML=`<div class="activity-column"><h3>Indexing operations</h3>${activity.length?activity.map(x=>metricBar(x.name,x.indexing_total||0,maxIndex)).join(''):'<p class="muted">No index activity counters available.</p>'}</div><div class="activity-column"><h3>Search operations</h3>${searches.length?searches.map(x=>metricBar(x.name,x.search_total||0,maxSearch)).join(''):'<p class="muted">No search counters available.</p>'}</div>`;
   $('indexTableCount').textContent=`${d.indices_count||0} indices`;
-  if(!state.indices.length){$('dashboardTable').innerHTML='<div class="welcome"><h2>No indices found</h2><p>When your Elasticsearch cluster has indices, they will appear here.</p></div>';return}
-  $('dashboardTable').innerHTML=`<table><thead><tr><th>Index name</th><th>Documents</th><th>Storage</th><th>Health</th><th>Status</th><th></th></tr></thead><tbody>${state.indices.map(x=>`<tr class="index-row" data-open-index="${escapeHtml(x.name)}"><td class="index-name-cell">${escapeHtml(x.name)}</td><td>${Number(x.documents||0).toLocaleString()}</td><td>${escapeHtml(x.size||'—')}</td><td><span class="health-dot ${healthClass(x.health)}"></span>${escapeHtml(x.health||'unknown')}</td><td>${escapeHtml(x.status||'—')}</td><td><button class="open-index secondary" data-open-index="${escapeHtml(x.name)}">Open index →</button></td></tr>`).join('')}</tbody></table>`;
+  if(!state.indices.length){$('dashboardTable').innerHTML='<div class="welcome"><h2>No indices found</h2><p>Create or connect an index to start exploring data.</p></div>';return}
+  $('dashboardTable').innerHTML=`<table class="management-table"><thead><tr><th>Index</th><th>Documents</th><th>Storage</th><th>Shards</th><th>Indexing ops</th><th>Search ops</th><th>Avg query</th><th>Health</th><th>Actions</th></tr></thead><tbody>${state.indices.map(x=>`<tr><td class="index-name-cell">${escapeHtml(x.name)}${x.has_vector===true?'<span class="table-vector">Vector</span>':''}</td><td>${Number(x.documents||0).toLocaleString()}</td><td>${escapeHtml(x.size||'—')}</td><td>${x.shards===null||x.shards===undefined?'—':metricValue(x.shards)} <small class="table-subvalue">${x.primary_shards===null||x.primary_shards===undefined?'':`(${x.primary_shards} primary)`}</small></td><td>${metricValue(x.indexing_total)}</td><td>${metricValue(x.search_total)}</td><td>${x.avg_query_ms===null||x.avg_query_ms===undefined?'—':`${x.avg_query_ms} ms`}</td><td><span class="health-dot ${healthClass(x.health)}"></span>${escapeHtml(x.health||'unknown')}</td><td><div class="management-actions"><button class="secondary" data-open-index="${escapeHtml(x.name)}">Explore</button><button class="danger-quiet" data-delete-dashboard="${escapeHtml(x.name)}" aria-label="Delete ${escapeHtml(x.name)}">Delete</button></div></td></tr>`).join('')}</tbody></table>`;
   document.querySelectorAll('[data-open-index]').forEach(el=>el.onclick=e=>{e.stopPropagation();selectIndex(el.dataset.openIndex)});
+  document.querySelectorAll('[data-delete-dashboard]').forEach(el=>el.onclick=e=>{e.stopPropagation();deleteIndex(el.dataset.deleteDashboard)});
 }
 async function selectIndex(index){
   state.index=index;state.page=1;state.filters=[];state.sortField="";state.sortOrder="";renderIndices();

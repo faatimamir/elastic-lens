@@ -192,52 +192,109 @@ def health() -> JSONResponse:
 
 @app.get("/api/overview")
 def cluster_overview() -> dict[str, Any]:
-    """Return cluster and index metrics for the landing dashboard."""
+    """Return live cluster health, shard, resource, and index performance metrics."""
     try:
         es = get_es_client()
         health = es.cluster.health()
         response = es.cat.indices(index="*,-.*", format="json", h="index,docs.count,store.size,health,status")
         rows = list(getattr(response, "body", response))
         rows.sort(key=lambda row: row.get("index", "").lower())
+
+        stats = es.indices.stats(index="*,-.*", metric="store,indexing,search,docs")
+        total_stats = stats.get("_all", {}).get("total", {})
+        total_bytes = int(total_stats.get("store", {}).get("size_in_bytes", 0))
+        per_index_stats = stats.get("indices", {})
+
+        shard_counts = {"active": 0, "relocating": 0, "initializing": 0, "unassigned": 0}
+        index_shards: dict[str, dict[str, int]] = {}
+        try:
+            shard_response = es.cat.shards(index="*,-.*", format="json", h="index,prirep,state")
+            for shard in list(getattr(shard_response, "body", shard_response)):
+                name = shard.get("index")
+                state_name = str(shard.get("state", "")).lower()
+                if state_name == "started":
+                    state_name = "active"
+                if state_name in shard_counts:
+                    shard_counts[state_name] += 1
+                if name:
+                    counts = index_shards.setdefault(name, {"total": 0, "primary": 0})
+                    counts["total"] += 1
+                    if str(shard.get("prirep", "")).lower() == "p":
+                        counts["primary"] += 1
+        except Exception:
+            logger.info("Could not retrieve shard allocation details")
+
+        cluster_stats = {}
+        try:
+            cluster_stats = es.cluster.stats()
+        except Exception:
+            logger.info("Could not retrieve cluster resource statistics")
+        nodes = cluster_stats.get("nodes", {})
+        fs_total = nodes.get("fs", {}).get("total", {})
+        heap = nodes.get("jvm", {}).get("mem", {})
+
         indices = []
         total_docs = 0
-        total_bytes = 0
+        total_indexing = 0
+        total_searches = 0
         for row in rows:
             docs = int(row.get("docs.count") or 0)
-            size_text = row.get("store.size") or "0b"
             total_docs += docs
             index_name = row.get("index")
+            item_stats = per_index_stats.get(index_name, {}).get("total", {})
+            indexing = item_stats.get("indexing", {}).get("index_total", 0)
+            indexing_ms = item_stats.get("indexing", {}).get("index_time_in_millis", 0)
+            search = item_stats.get("search", {})
+            query_total = search.get("query_total", 0)
+            query_time = search.get("query_time_in_millis", 0)
+            total_indexing += indexing
+            total_searches += query_total
             try:
                 mapping_response = es.indices.get_mapping(index=index_name)
                 index_mapping = mapping_response.get(index_name)
                 if index_mapping is None and len(mapping_response) == 1:
                     index_mapping = next(iter(mapping_response.values()))
-                has_vector = (
-                    mapping_has_vector_fields(index_mapping)
-                    if index_mapping is not None
-                    else None
-                )
+                has_vector = mapping_has_vector_fields(index_mapping) if index_mapping is not None else None
             except Exception:
                 logger.info("Could not inspect vector mapping for index %s", index_name)
                 has_vector = None
+            shard_info = index_shards.get(index_name, {})
             indices.append({
                 "name": index_name,
                 "documents": docs,
-                "size": size_text,
+                "size": row.get("store.size") or "0b",
                 "health": row.get("health", "unknown"),
                 "status": row.get("status", "unknown"),
                 "has_vector": has_vector,
+                "shards": shard_info.get("total"),
+                "primary_shards": shard_info.get("primary"),
+                "indexing_total": indexing,
+                "indexing_time_ms": indexing_ms,
+                "search_total": query_total,
+                "search_time_ms": query_time,
+                "avg_query_ms": round(query_time / query_total, 2) if query_total else None,
             })
-        stats = es.indices.stats(index="*,-.*", metric="store")
-        total_bytes = int(stats.get("_all", {}).get("total", {}).get("store", {}).get("size_in_bytes", 0))
+
         return {
             "cluster_name": health.get("cluster_name"),
             "status": health.get("status", "unknown"),
             "number_of_nodes": health.get("number_of_nodes", 0),
+            "number_of_data_nodes": health.get("number_of_data_nodes", 0),
             "active_shards": health.get("active_shards", 0),
+            "active_primary_shards": health.get("active_primary_shards", 0),
+            "relocating_shards": health.get("relocating_shards", shard_counts["relocating"]),
+            "initializing_shards": health.get("initializing_shards", shard_counts["initializing"]),
+            "unassigned_shards": health.get("unassigned_shards", shard_counts["unassigned"]),
+            "shard_counts": shard_counts,
             "indices_count": len(indices),
             "documents_count": total_docs,
             "store_bytes": total_bytes,
+            "storage_available_bytes": fs_total.get("available_in_bytes"),
+            "storage_total_bytes": fs_total.get("total_in_bytes"),
+            "heap_used_bytes": heap.get("heap_used_in_bytes"),
+            "heap_max_bytes": heap.get("heap_max_in_bytes"),
+            "indexing_total": total_indexing,
+            "search_total": total_searches,
             "indices": indices,
         }
     except Exception as error:

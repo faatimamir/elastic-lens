@@ -1551,3 +1551,44 @@ dialog textarea,#viewJson { background: #17211d; color: #e2eae4; }
   .pagination { align-items: flex-start; flex-direction: column; }
   .pagination>div { width: 100%; justify-content: space-between; }
 }
+
+
+/* Cluster monitoring dashboard */
+.dashboard-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:16px;margin:0 auto 17px;max-width:1500px}
+.resource-panel,.shard-panel,.activity-panel{padding:21px 23px}
+.resource-metrics{display:grid;gap:20px}
+.resource-item>div:first-child{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.resource-item>div:first-child span{font-size:11px;color:#68766d;font-weight:650}
+.resource-item>div:first-child strong{font-size:11px;color:#26342c;font-variant-numeric:tabular-nums}
+.resource-track,.activity-track{height:9px;margin-top:9px;overflow:hidden;border-radius:20px;background:#edf0eb}
+.resource-track>span,.activity-track>span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#6258df,#9a91f0)}
+.resource-item>small{display:block;margin-top:6px;color:#929d95;font-size:10px}
+.shard-metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shard-item{display:flex;align-items:center;gap:8px;padding:13px 12px;border:1px solid #e9eee7;border-radius:10px;background:#fafbf9;color:#647168;font-size:11px}
+.shard-item strong{margin-left:auto;color:#26342c;font-size:16px;font-variant-numeric:tabular-nums}
+.shard-dot{width:8px;height:8px;border-radius:50%;background:#8b9890}
+.shard-dot.active{background:#25a477}.shard-dot.relocating{background:#6f75dc}.shard-dot.initializing{background:#d6a34a}.shard-dot.unassigned{background:#d35a66}
+.metric-note{font-size:9px;color:#8b968e;background:#f5f6f3;border:1px solid #e8ece6;border-radius:6px;padding:6px 8px;white-space:nowrap}
+.activity-panel{margin-bottom:17px}
+.activity-metrics{display:grid;grid-template-columns:1fr 1fr;gap:34px}
+.activity-column h3{margin:0 0 15px;color:#354239;font-size:11px}
+.activity-row{margin:0 0 13px}
+.activity-label{display:flex;justify-content:space-between;gap:12px;color:#657168;font-size:10px}
+.activity-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.activity-label strong{color:#354239;font-variant-numeric:tabular-nums}
+.activity-row small{display:block;margin-top:4px;color:#a0aaa2;font-size:9px}
+.activity-track{height:7px;margin-top:6px}
+.activity-track>span{background:linear-gradient(90deg,#5146d8,#8e86ec)}
+.management-table{min-width:1020px}
+.management-table th{font-size:9px;letter-spacing:.06em}
+.management-table td{font-size:10px}
+.management-table .index-name-cell{font-weight:700;min-width:180px}
+.table-vector{display:inline-flex;margin-left:7px;padding:2px 5px;border-radius:4px;background:#e9f6ef;color:#177b5c;font-size:8px;font-weight:700}
+.table-subvalue{color:#929d95;font-size:9px}
+.management-actions{display:flex;gap:5px;align-items:center}
+.management-actions button{padding:6px 9px;min-height:28px;font-size:9px;white-space:nowrap}
+.danger-quiet{background:#fff1f2;color:#b94b59;border:1px solid #f3dfe1;box-shadow:none}
+.danger-quiet:hover:not(:disabled){background:#ffe5e8;box-shadow:none}
+@media(max-width:1100px){.dashboard-grid{grid-template-columns:1fr 1fr}.management-table{min-width:1050px}}
+@media(max-width:760px){.dashboard-grid{grid-template-columns:1fr}.activity-metrics{grid-template-columns:1fr;gap:18px}.metric-note{white-space:normal}.shard-metrics{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.resource-panel,.shard-panel,.activity-panel{padding:16px}.shard-metrics{grid-template-columns:1fr}}
