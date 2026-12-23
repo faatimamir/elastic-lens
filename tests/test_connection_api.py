@@ -6,7 +6,7 @@ from app.elasticsearch import current_connection_id
 
 
 def test_connection_api_never_returns_credentials(tmp_path, monkeypatch):
-    monkeypatch.setattr(connections, "_database_path", lambda: tmp_path / "connections.sqlite3")
+    monkeypatch.setattr(connections, "database_path", lambda: tmp_path / "connections.sqlite3")
     monkeypatch.setenv("ELASTIC_LENS_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
     with TestClient(main.app) as client:
