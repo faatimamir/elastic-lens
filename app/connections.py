@@ -47,7 +47,7 @@ def _connect() -> sqlite3.Connection:
 def _validate_url(url: str) -> str:
     clean = url.strip().rstrip("/")
     parsed = urlparse(clean)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise ValueError("Connection URL must be a valid http:// or https:// URL")
     if parsed.username or parsed.password:
         raise ValueError("Do not put credentials in the connection URL")
