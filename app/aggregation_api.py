@@ -45,6 +45,8 @@ def run_aggregations(index: str, payload: AggregationPayload) -> dict[str, Any]:
             field = by_name.get(spec.field)
             if field is None:
                 raise ValueError(f"Unknown aggregation field: {spec.field}")
+            if field.get("nested_path"):
+                raise ValueError("Nested-field aggregations are not supported yet")
             kind = spec.type
             if kind == "terms":
                 if field["type"] == "text" and not field.get("supports_exact"):
