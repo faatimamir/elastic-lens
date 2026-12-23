@@ -8,7 +8,6 @@ version = "0.1.0"
 description = "A Python toolkit and web dashboard for exploring Elasticsearch clusters."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { file = "LICENSE" }
 authors = [{ name = "Fatima Mir" }]
 keywords = ["elasticsearch", "search", "database", "dashboard", "developer-tools"]
 classifiers = [
@@ -16,7 +15,6 @@ classifiers = [
   "Environment :: Console",
   "Framework :: FastAPI",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
