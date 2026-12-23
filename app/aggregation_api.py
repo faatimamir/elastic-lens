@@ -49,6 +49,8 @@ def run_aggregations(index: str, payload: AggregationPayload) -> dict[str, Any]:
                 raise ValueError("Nested-field aggregations are not supported yet")
             kind = spec.type
             if kind == "terms":
+                if not field.get("aggregatable"):
+                    raise ValueError(f"Field '{spec.field}' does not support terms aggregation")
                 if field["type"] == "text" and not field.get("supports_exact"):
                     raise ValueError(f"Field '{spec.field}' has no keyword subfield for terms aggregation")
                 target = field.get("exact_field") or spec.field
@@ -60,6 +62,8 @@ def run_aggregations(index: str, payload: AggregationPayload) -> dict[str, Any]:
                     raise ValueError("Stats aggregations require a numeric field")
                 built[spec.name] = {"stats": {"field": spec.field}}
             elif kind == "cardinality":
+                if not field.get("aggregatable"):
+                    raise ValueError(f"Field '{spec.field}' does not support cardinality aggregation")
                 if field["type"] == "text" and not field.get("supports_exact"):
                     raise ValueError(f"Field '{spec.field}' has no keyword subfield for cardinality")
                 built[spec.name] = {"cardinality": {"field": field.get("exact_field") or spec.field}}
@@ -82,8 +86,10 @@ def run_aggregations(index: str, payload: AggregationPayload) -> dict[str, Any]:
         search_text = payload.query.strip()
         if search_text:
             search_field = payload.search_field.strip() or "_all"
-            if search_field != "_all" and search_field not in by_name:
-                raise ValueError("Unknown search field")
+            if search_field != "_all" and (
+                search_field not in by_name or not by_name[search_field].get("searchable")
+            ):
+                raise ValueError("Unknown or unsupported search field")
             query = {
                 "simple_query_string": {
                     "query": search_text,
