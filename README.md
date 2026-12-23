@@ -29,6 +29,50 @@ The existing interface is kept intact; the Flask server has been replaced with F
 - **UI:** HTML, CSS, vanilla JavaScript
 - **Configuration:** python-dotenv
 
+## Install as a Python package
+
+Install the core library:
+
+```bash
+pip install elastic-lens
+```
+
+The Python API exposes cluster health, index management, document operations, and aggregations:
+
+```python
+from elastic_lens import ElasticLens
+
+with ElasticLens("http://localhost:9200") as es:
+    print(es.health())
+    print(es.indices.list())
+
+    result = es.documents.search(
+        "products",
+        {"match": {"name": "keyboard"}},
+        size=10,
+    )
+    print(result["hits"]["hits"])
+
+    summary = es.aggregations.run(
+        "products",
+        {"categories": {"terms": {"field": "category.keyword"}}},
+    )
+    print(summary["aggregations"])
+```
+
+Connection settings can also be supplied through environment variables: `ELASTICSEARCH_URL`, `ELASTICSEARCH_API_KEY`, `ELASTICSEARCH_USERNAME`, and `ELASTICSEARCH_PASSWORD`.
+
+Install the optional web dashboard dependencies and start the UI:
+
+```bash
+pip install "elastic-lens[dashboard]"
+elastic-lens serve
+```
+
+The dashboard opens at [http://127.0.0.1:8000](http://127.0.0.1:8000). The command accepts `--host`, `--port`, and `--reload`. Running `elastic-lens` without a subcommand starts the dashboard with its default local settings.
+
+The package can be installed from a local checkout in editable mode with `pip install -e ".[dashboard,dev]"`.
+
 ## Requirements
 
 - Python 3.10+
