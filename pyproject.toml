@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "elastic-lens"
+version = "0.1.0"
+description = "A Python toolkit and web dashboard for exploring Elasticsearch clusters."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Fatima Mir" }]
+keywords = ["elasticsearch", "search", "database", "dashboard", "developer-tools"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Framework :: FastAPI",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Database",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = ["elasticsearch>=8.0,<10"]
+
+[project.optional-dependencies]
+dashboard = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.30,<1.0",
+  "python-dotenv>=1.0,<2.0",
+  "jinja2>=3.1,<4.0",
+  "cryptography>=44,<47",
+]
+dev = [
+  "pytest>=8.0,<9.0",
+  "httpx>=0.27,<1.0",
+  "build>=1.2,<2.0",
+  "ruff>=0.8,<1.0",
+]
+
+[project.scripts]
+elastic-lens = "elastic_lens.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["elastic_lens", "app"]
+
+[tool.hatch.build.targets.wheel.force-include]
+static = "static"
+templates = "templates"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
