@@ -3,7 +3,7 @@
 import re
 from typing import Any
 
-INDEX_PATTERN = re.compile(r"^[a-zA-Z0-9_.-]+$")
+INDEX_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,254}$")
 
 
 def validate_index(index: str) -> str:
