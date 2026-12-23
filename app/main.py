@@ -23,7 +23,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.elasticsearch import close_es_client, get_es_client
-from app.index_utils import get_index_fields, source_value, validate_index
+from app.index_utils import TEXT_TYPES, get_index_fields, source_value, validate_index
 
 logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -125,7 +125,7 @@ def build_field_filter(field_info: dict[str, Any], operator: str, raw_value: Any
             raise ValueError(f"Field '{field_name}' has no keyword subfield for exact matching")
         clause = {"term": {target: raw_value}}
     elif operator in {"contains", "phrase"}:
-        if field_type != "text":
+        if field_type not in TEXT_TYPES:
             raise ValueError(f"'{operator}' is only available for text fields")
         clause = {"match_phrase" if operator == "phrase" else "match": {field_name: raw_value}}
     else:
