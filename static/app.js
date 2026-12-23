@@ -22,9 +22,40 @@ function renderIndices(){
   $('indexCount').textContent=state.indices.length;
   const term=$('indexFilter').value.trim().toLowerCase();
   const rows=state.indices.filter(x=>x.name.toLowerCase().includes(term));
-  $('indexList').innerHTML=rows.length?rows.map(x=>`<button class="index-item ${x.name===state.index?'active':''}" data-index="${escapeHtml(x.name)}"><span class="index-name">${escapeHtml(x.name)}</span><small>${Number(x.documents||0).toLocaleString()}</small></button>`).join(''):'<div class="empty">No matching indices</div>';
+  $('indexList').innerHTML=rows.length?rows.map(x=>{
+    const vectorLabel=x.has_vector===true?'Vector':x.has_vector===false?'No vector':'Vector ?';
+    const vectorClass=x.has_vector===true?'has-vector':x.has_vector===false?'no-vector':'vector-unknown';
+    const vectorTitle=x.has_vector===true?'Vector field found in mapping':x.has_vector===false?'No vector field found in mapping':'Could not inspect this index mapping';
+    return `<div class="index-entry">
+      <button class="index-item ${x.name===state.index?'active':''}" data-index="${escapeHtml(x.name)}" title="${escapeHtml(x.name)}">
+        <span class="index-name">${escapeHtml(x.name)}</span>
+        <span class="index-meta"><span class="vector-badge ${vectorClass}" title="${vectorTitle}">${vectorLabel}</span><small>${Number(x.documents||0).toLocaleString()}</small></span>
+      </button>
+      <button type="button" class="index-delete" data-index-delete="${escapeHtml(x.name)}" aria-label="Delete index ${escapeHtml(x.name)}" title="Delete index">×</button>
+    </div>`;
+  }).join(''):'<div class="empty">No matching indices</div>';
   document.querySelectorAll('.index-item').forEach(b=>b.onclick=()=>selectIndex(b.dataset.index));
+  document.querySelectorAll('[data-index-delete]').forEach(b=>b.onclick=event=>{
+    event.stopPropagation();
+    deleteIndex(b.dataset.indexDelete);
+  });
 }
+
+async function deleteIndex(index){
+  const confirmed=window.confirm(
+    `Permanently delete the Elasticsearch index "${index}" and all its documents? This cannot be undone.`
+  );
+  if(!confirmed)return;
+  try{
+    await api(`/api/indices/${encodeURIComponent(index)}`,{method:'DELETE'});
+    if(state.index===index)showDashboard();
+    await loadOverview();
+    toast(`Index "${index}" deleted`);
+  }catch(error){
+    toast(`Could not delete index: ${error.message}`);
+  }
+}
+
 function renderDashboard(){
   const d=state.overview;if(!d)return;
   $('pageEyebrow').textContent='CLUSTER OVERVIEW';$('pageTitle').textContent='Dashboard';$('pageSubtitle').textContent='Your Elasticsearch data at a glance.';
