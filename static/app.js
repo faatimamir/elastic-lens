@@ -1,7 +1,7 @@
-const state={indices:[],overview:null,index:null,fields:[],documents:[],page:1,size:20,total:0,filters:[],sortField:"",sortOrder:"",columnWidths:{},editingId:null,viewing:null};
+const state={indices:[],overview:null,index:null,fields:[],documents:[],page:1,size:20,total:0,filters:[],sortField:"",sortOrder:"",columnWidths:{},editingId:null,viewing:null,connections:[],activeConnection:localStorage.getItem('elasticLensActiveConnection')||''};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-async function api(url,options={}){const response=await fetch(url,{headers:{'Content-Type':'application/json'},...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);return data}
+async function api(url,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(state.activeConnection)headers['X-Elastic-Lens-Connection']=state.activeConnection;const response=await fetch(url,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);return data}
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function bytes(value){if(!value)return '0 B';const units=['B','KB','MB','GB','TB','PB'];let n=value,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return `${n.toFixed(i?1:0)} ${units[i]}`}
 function healthClass(value){return ['green','yellow','red'].includes(value)?value:'unknown'}
@@ -297,3 +297,54 @@ function setupSidebarResize() {
   });
 }
 setupSidebarResize();
+
+
+// Multi-cluster connection profiles. Only the selected profile ID is kept in
+// browser storage; connection credentials remain encrypted in the server DB.
+async function loadConnections(){
+  try{
+    state.connections=await api('/api/connections');
+    const select=$('connectionSelect');
+    const available=state.connections.some(item=>item.id===state.activeConnection);
+    if(state.activeConnection&&!available){state.activeConnection='';localStorage.removeItem('elasticLensActiveConnection')}
+    select.innerHTML='<option value="">Default (.env)</option>'+state.connections.map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} — ${escapeHtml(item.url)}</option>`).join('');
+    select.value=state.activeConnection;
+  }catch(error){toast(`Could not load connections: ${error.message}`)}
+}
+$('connectionSelect').onchange=async()=>{
+  state.activeConnection=$('connectionSelect').value;
+  if(state.activeConnection)localStorage.setItem('elasticLensActiveConnection',state.activeConnection);
+  else localStorage.removeItem('elasticLensActiveConnection');
+  state.index=null;state.page=1;state.filters=[];state.sortField='';state.sortOrder='';
+  showDashboard();await loadOverview();
+};
+$('addConnectionButton').onclick=()=>{
+  $('connectionError').textContent='';
+  $('connectionForm').reset();
+  $('connectionApiKeyWrap').classList.add('hidden');
+  $('connectionBasicWrap').classList.add('hidden');
+  $('connectionDialog').showModal();
+};
+$('connectionAuth').onchange=()=>{
+  const auth=$('connectionAuth').value;
+  $('connectionApiKeyWrap').classList.toggle('hidden',auth!=='api_key');
+  $('connectionBasicWrap').classList.toggle('hidden',auth!=='basic');
+};
+$('connectionForm').onsubmit=async event=>{
+  event.preventDefault();
+  const auth=$('connectionAuth').value;
+  const payload={name:$('connectionName').value.trim(),url:$('connectionUrl').value.trim(),auth_type:auth};
+  if(auth==='api_key')payload.api_key=$('connectionApiKey').value;
+  if(auth==='basic'){payload.username=$('connectionUsername').value;payload.password=$('connectionPassword').value}
+  try{
+    const created=await api('/api/connections',{method:'POST',body:JSON.stringify(payload)});
+    state.activeConnection=created.id;
+    localStorage.setItem('elasticLensActiveConnection',created.id);
+    $('connectionDialog').close();
+    await loadConnections();
+    $('connectionSelect').value=created.id;
+    showDashboard();await loadOverview();
+    toast('Connection profile saved');
+  }catch(error){$('connectionError').textContent=error.message}
+};
+loadConnections();
