@@ -9,6 +9,6 @@ tests/
 **/*_test.py
 
 
-# Local monitoring database and runtime data
+# Local application database and runtime data
 data/
 *.sqlite3
