@@ -52,3 +52,89 @@ def test_document_endpoint_rejects_non_object_source():
 
     assert response.status_code == 422
     assert response.json()["error"] == "Invalid request"
+
+
+def test_overview_endpoint_returns_cluster_and_index_metrics(monkeypatch):
+    class FakeResponse:
+        body = [
+            {
+                "index": "products",
+                "docs.count": "42",
+                "store.size": "12kb",
+                "health": "green",
+                "status": "open",
+            }
+        ]
+
+    class FakeCluster:
+        def health(self):
+            return {
+                "cluster_name": "test-cluster",
+                "status": "green",
+                "number_of_nodes": 1,
+                "active_shards": 3,
+            }
+
+    class FakeIndices:
+        def stats(self, **kwargs):
+            return {
+                "_all": {
+                    "total": {
+                        "store": {"size_in_bytes": 12288}
+                    }
+                }
+            }
+
+    class FakeElasticsearch:
+        cluster = FakeCluster()
+        indices = FakeIndices()
+
+        class cat:
+            @staticmethod
+            def indices(**kwargs):
+                return FakeResponse()
+
+    monkeypatch.setattr(main, "get_es_client", lambda: FakeElasticsearch())
+
+    with TestClient(main.app) as client:
+        response = client.get("/api/overview")
+
+    assert response.status_code == 200
+    assert response.json()["indices_count"] == 1
+    assert response.json()["documents_count"] == 42
+    assert response.json()["store_bytes"] == 12288
+    assert response.json()["status"] == "green"
+
+
+def test_mapping_aware_filter_builder_handles_nested_fields():
+    field = {
+        "name": "reviews.rating",
+        "type": "integer",
+        "exact_field": "reviews.rating",
+        "supports_exact": True,
+        "nested_path": "reviews",
+    }
+
+    assert main.build_field_filter(field, "gte", 4) == {
+        "nested": {
+            "path": "reviews",
+            "query": {"range": {"reviews.rating": {"gte": 4}}},
+        }
+    }
+
+
+def test_mapping_aware_filter_builder_rejects_contains_on_keyword():
+    field = {
+        "name": "status",
+        "type": "keyword",
+        "exact_field": "status",
+        "supports_exact": True,
+        "nested_path": None,
+    }
+
+    try:
+        main.build_field_filter(field, "contains", "active")
+    except ValueError as error:
+        assert "only available for text fields" in str(error)
+    else:
+        raise AssertionError("Expected an unsupported filter operation to be rejected")

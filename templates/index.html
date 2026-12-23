@@ -8,29 +8,66 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="brand-mark">E</span><div><strong>Elastic Lens</strong><small>Index explorer</small></div></div>
+    <div class="brand" id="homeButton" role="button" tabindex="0" title="Back to dashboard"><span class="brand-mark">E</span><div><strong>Elastic Lens</strong><small>Elasticsearch explorer</small></div></div>
     <div class="connection"><span id="statusDot"></span><div><strong id="statusText">Connecting…</strong><small id="clusterText">Elasticsearch</small></div></div>
-    <label class="side-label" for="indexFilter">INDICES</label>
-    <input id="indexFilter" class="filter" placeholder="Filter indices…">
+    <div class="side-heading"><label class="side-label" for="indexFilter">INDICES</label><span id="indexCount" class="side-count">—</span></div>
+    <input id="indexFilter" class="filter" placeholder="Search indices…" autocomplete="off">
     <nav id="indexList" class="indices"><div class="empty">Loading indices…</div></nav>
+    <div class="sidebar-foot">Select an index to explore its documents.</div>
   </aside>
 
   <main>
-    <header><div><p class="eyebrow">DATA EXPLORER</p><h1 id="pageTitle">Select an index</h1><p id="pageSubtitle">Choose an Elasticsearch index to inspect its documents.</p></div><button id="refreshButton" class="secondary">↻ Refresh</button></header>
-    <section id="stats" class="stats hidden"></section>
-    <section class="panel search-panel">
-      <div class="search-row"><select id="fieldSelect" disabled><option value="_all">All fields</option></select><div class="search-input-wrap"><input id="searchInput" list="fieldSuggestions" autocomplete="off" placeholder="Search documents…" disabled><datalist id="fieldSuggestions"></datalist><small id="searchHint">Search across every mapped field</small></div><button id="searchButton" disabled>Search</button><button id="addButton" class="accent" disabled>+ Add row</button></div>
-      <div class="sort-row"><strong>Sort results</strong><select id="sortField" disabled><option value="">Default relevance/order</option></select><select id="sortOrder" disabled><option value="asc">Ascending (lowest first)</option><option value="desc">Descending (highest first)</option></select><button id="applySort" class="secondary" disabled>Apply sort</button></div>
-      <div id="legalNavigator" class="legal-navigator hidden"><div><strong>Legal navigator</strong><small>Jump directly to an Act and section</small></div><input id="actTitleInput" list="actTitleSuggestions" autocomplete="off" placeholder="Type or select Act title…"><datalist id="actTitleSuggestions"></datalist><input id="sectionNumberInput" placeholder="Section, e.g. 12"><button id="goToSection">Go to section</button><button id="clearNavigator" class="secondary">Clear</button></div>
-      <div id="fieldChips" class="chips"></div>
+    <header>
+      <div><p class="eyebrow" id="pageEyebrow">CLUSTER OVERVIEW</p><h1 id="pageTitle">Dashboard</h1><p id="pageSubtitle">Your Elasticsearch data at a glance.</p></div>
+      <button id="refreshButton" class="secondary">↻ Refresh</button>
+    </header>
+
+    <section id="dashboardView">
+      <div id="dashboardStats" class="stats dashboard-stats">
+        <div class="stat skeleton"></div><div class="stat skeleton"></div><div class="stat skeleton"></div><div class="stat skeleton"></div>
+      </div>
+      <section class="panel cluster-panel">
+        <div class="section-heading"><div><h2>Cluster status</h2><p>Health and resource information from the connected cluster.</p></div><span id="clusterHealthBadge" class="health-badge">Checking</span></div>
+        <div id="clusterDetails" class="cluster-details"><span>Loading cluster information…</span></div>
+      </section>
+      <section class="panel index-panel">
+        <div class="section-heading"><div><h2>Your indices</h2><p>Choose an index to open its documents and filters.</p></div><span id="indexTableCount" class="muted-count"></span></div>
+        <div class="table-wrap dashboard-table-wrap" id="dashboardTable">
+          <div class="welcome"><h2>Loading indices…</h2></div>
+        </div>
+      </section>
     </section>
-    <section class="panel table-panel">
-      <div id="tableWrap" class="table-wrap"><div class="welcome"><div class="welcome-icon">⌕</div><h2>Your indices, instantly visible</h2><p>Mappings and fields are detected automatically.</p></div></div>
-      <footer id="pagination" class="pagination hidden"><span id="resultCount"></span><div><button id="prevButton" class="secondary">Previous</button><span id="pageNumber"></span><button id="nextButton" class="secondary">Next</button></div></footer>
+
+    <section id="explorerView" class="hidden">
+      <div id="stats" class="stats"></div>
+      <section class="panel search-panel">
+        <div class="search-row">
+          <select id="fieldSelect" aria-label="Search field" disabled><option value="_all">All fields</option></select>
+          <div class="search-input-wrap"><input id="searchInput" autocomplete="off" placeholder="Search documents…" disabled><small>Search text across all fields or a selected field.</small></div>
+          <button id="searchButton" disabled>Search</button>
+          <button id="addButton" class="accent" disabled>+ Add document</button>
+        </div>
+        <div class="filter-builder">
+          <div class="filter-builder-heading"><div><strong>Filters</strong><small>Choose fields and operators based on this index's mapping.</small></div><button id="clearFilters" class="text-button" type="button">Clear all</button></div>
+          <div class="filter-controls">
+            <select id="filterField" aria-label="Filter field" disabled><option value="">Select a field…</option></select>
+            <select id="filterOperator" aria-label="Filter operator" disabled><option value="eq">Equals</option></select>
+            <input id="filterValue" aria-label="Filter value" placeholder="Enter a value…" disabled>
+            <button id="addFilter" type="button" disabled>Add filter</button>
+          </div>
+          <div class="filter-footer"><label>Combine filters <select id="filterLogic"><option value="and">Match all (AND)</option><option value="or">Match any (OR)</option></select></label><div id="activeFilters" class="active-filters"><span class="muted">No filters applied</span></div></div>
+        </div>
+        <div class="sort-row"><strong>Sort by</strong><select id="sortField" disabled><option value="">Default order</option></select><select id="sortOrder" disabled><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
+        <div id="fieldChips" class="chips"></div>
+      </section>
+      <section class="panel table-panel">
+        <div id="tableWrap" class="table-wrap"><div class="welcome"><h2>Loading documents…</h2></div></div>
+        <footer id="pagination" class="pagination hidden"><span id="resultCount"></span><div><button id="prevButton" class="secondary">Previous</button><span id="pageNumber"></span><button id="nextButton" class="secondary">Next</button></div></footer>
+      </section>
     </section>
   </main>
 
-  <dialog id="editorDialog"><form method="dialog" id="editorForm"><div class="dialog-head"><div><p class="eyebrow" id="dialogMode">NEW DOCUMENT</p><h2 id="dialogTitle">Add a row</h2></div><button value="cancel" class="icon-button">×</button></div><label>Document ID <span>(optional for new rows)</span><input id="documentId"></label><label>Document JSON<textarea id="documentJson" spellcheck="false"></textarea></label><p id="editorError" class="error"></p><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveButton" value="default">Save document</button></div></form></dialog>
+  <dialog id="editorDialog"><form method="dialog" id="editorForm"><div class="dialog-head"><div><p class="eyebrow" id="dialogMode">NEW DOCUMENT</p><h2 id="dialogTitle">Add a document</h2></div><button value="cancel" class="icon-button">×</button></div><label>Document ID <span>(optional for new documents)</span><input id="documentId"></label><label>Document JSON<textarea id="documentJson" spellcheck="false"></textarea></label><p id="editorError" class="error"></p><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveButton" value="default">Save document</button></div></form></dialog>
   <dialog id="viewDialog"><div class="viewer"><div class="dialog-head"><div><p class="eyebrow">FULL DOCUMENT</p><h2 id="viewTitle">Document</h2></div><button id="closeView" type="button" class="icon-button" aria-label="Close document viewer">×</button></div><pre id="viewJson"></pre><div class="dialog-actions"><button id="closeViewBottom" type="button" class="secondary">Close</button><button id="copyView" type="button" class="secondary">Copy JSON</button><button id="editFromView" type="button">Edit document</button></div></div></dialog>
   <div id="toast" class="toast"></div>
   <script src="/static/app.js"></script>
