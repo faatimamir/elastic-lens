@@ -449,7 +449,7 @@ async function loadMonitoring(){
 }
 function renderMonitoringChart(){
   const root=$('monitoringChart'),metric=$('monitorMetric').value;
-  const points=state.monitoringHistory.map(item=>({time:item.collected_at,value:item.metrics?.[metric]})).filter(item=>Number.isFinite(Number(item.value)));
+  const points=state.monitoringHistory.map(item=>({time:item.collected_at,value:item.metrics?.[metric]})).filter(item=>item.value!==null&&item.value!==undefined&&Number.isFinite(Number(item.value)));
   if(points.length<2){root.innerHTML='<span class="muted">Not enough history yet. Start the collector with <code>python -m app.monitoring_worker</code> and wait for more snapshots.</span>';return}
   const width=900,height=220,pad=34;
   const values=points.map(item=>Number(item.value)),min=Math.min(...values),max=Math.max(...values),range=max-min||1;
