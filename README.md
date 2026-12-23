@@ -2,6 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/elastic-lens)](https://pypi.org/project/elastic-lens/)
 [![Python](https://img.shields.io/pypi/pyversions/elastic-lens)](https://pypi.org/project/elastic-lens/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Tests](https://github.com/faatimamir/elastic-lens/actions/workflows/tests.yml/badge.svg)](https://github.com/faatimamir/elastic-lens/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/faatimamir/elastic-lens)](https://github.com/faatimamir/elastic-lens/releases)
 
@@ -11,7 +12,7 @@ Elastic Lens is a public Python package with a browser-based dashboard. Use the 
 
 - **PyPI:** https://pypi.org/project/elastic-lens/
 - **Latest release:** https://github.com/faatimamir/elastic-lens/releases/latest
-- **License:** See repository licensing status before redistributing (a license has not yet been added).
+- **License:** [MIT](LICENSE)
 
 ## What you can do
 
@@ -183,6 +184,10 @@ Before opening a pull request, run:
 ```bash
 pytest
 ```
+
+## License
+
+Elastic Lens is licensed under the MIT License. See [LICENSE](LICENSE) for the full license text.
 
 ## Project links
 
