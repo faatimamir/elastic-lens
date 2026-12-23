@@ -7,7 +7,7 @@ def test_validate_index_accepts_concrete_names():
     assert validate_index("pakistan_cases-2025") == "pakistan_cases-2025"
 
 
-@pytest.mark.parametrize("name", ["", "*", "_all", ".security", "bad/index", "two words"])
+@pytest.mark.parametrize("name", ["", "*", "_all", ".security", "bad/index", "two words", "UpperCase", "-invalid"])
 def test_validate_index_rejects_unsafe_names(name):
     with pytest.raises(ValueError):
         validate_index(name)
