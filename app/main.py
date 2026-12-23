@@ -601,3 +601,8 @@ def delete_document(index: str, document_id: str) -> dict[str, Any]:
         return {"_id": result["_id"], "result": result["result"]}
     except Exception as error:
         raise to_http_exception(error) from error
+
+
+from app.monitoring_api import router as monitoring_router
+
+app.include_router(monitoring_router)
