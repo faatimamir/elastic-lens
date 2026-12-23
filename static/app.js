@@ -64,7 +64,7 @@ function selectedFilterField(){return state.fields.find(f=>f.name===$('filterFie
 function updateOperatorOptions(){
   const f=selectedFilterField();const ops=[];
   if(f){
-    if(f.type==='text'){if(f.supports_exact)ops.push(['eq','Equals']);ops.push(['contains','Contains words'],['phrase','Exact phrase'])}
+    if(['text','match_only_text','search_as_you_type'].includes(f.type)){if(f.supports_exact)ops.push(['eq','Equals']);ops.push(['contains','Contains words'],['phrase','Exact phrase'])}
     else if(['byte','short','integer','long','unsigned_long','half_float','float','double','scaled_float','date','date_nanos'].includes(f.type)){ops.push(['eq','Equals'],['gt','Greater than'],['gte','Greater than or equal'],['lt','Less than'],['lte','Less than or equal'])}
     else ops.push(['eq','Equals']);
     ops.push(['exists','Exists'],['missing','Is missing']);
