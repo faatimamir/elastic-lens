@@ -77,6 +77,8 @@ def test_connection(connection_id: str) -> dict[str, Any]:
             "cluster": info.get("cluster_name"),
             "version": info.get("version", {}).get("number"),
         }
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     except Exception as error:
         from app.main import to_http_exception
         raise to_http_exception(error) from error
