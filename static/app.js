@@ -9,7 +9,7 @@ async function loadOverview(){
   try{
     const data=await api('/api/overview');state.overview=data;state.indices=data.indices||[];
     $('statusDot').className='online';$('statusText').textContent='Connected';$('clusterText').textContent=data.cluster_name||'Elasticsearch';
-    renderIndices();renderDashboard();
+    renderIndices();renderDashboard();if(state.index){$('pageEyebrow').textContent='INDEX EXPLORER';$('pageTitle').textContent=state.index;$('pageSubtitle').textContent='Documents and mapping-aware filters'}
   }catch(e){
     $('statusDot').className='offline';$('statusText').textContent='Disconnected';$('clusterText').textContent=e.message;
     $('dashboardStats').innerHTML=`<div class="dashboard-error">Could not load cluster overview: ${escapeHtml(e.message)}</div>`;
@@ -79,11 +79,11 @@ function addCurrentFilter(){
   if(!field){toast('Select a field first');return}
   if(!['exists','missing'].includes(operator)&&!value){toast('Enter a value for this filter');return}
   if(state.filters.length>=20){toast('You can add up to 20 filters');return}
-  state.filters.push({field,operator,value:['exists','missing'].includes(operator)?null:coerceValue(selectedFilterField(),value)});
+  let parsedValue=null;try{if(!['exists','missing'].includes(operator))parsedValue=coerceValue(selectedFilterField(),value)}catch(e){toast(e.message);return}state.filters.push({field,operator,value:parsedValue});
   state.page=1;$('filterValue').value='';renderActiveFilters();loadDocuments();
 }
 function coerceValue(field,value){
-  if(field.type==='boolean')return value.toLowerCase()==='true';
+  if(field.type==='boolean'){if(!['true','false'].includes(value.toLowerCase()))throw new Error('Boolean values must be true or false');return value.toLowerCase()==='true'}
   if(['byte','short','integer','long','unsigned_long','half_float','float','double','scaled_float'].includes(field.type)){const n=Number(value);return Number.isNaN(n)?value:n}
   return value;
 }
