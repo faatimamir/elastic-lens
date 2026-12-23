@@ -20,7 +20,6 @@ The existing interface is kept intact; the Flask server has been replaced with F
 - Select and bulk-delete documents; export selected documents as JSON or CSV.
 - Build terms, date histogram, numeric stats, and cardinality aggregations from mapped fields.
 - Save multiple Elasticsearch connections with server-side encrypted credentials.
-- Collect historical cluster metrics and configure threshold alerts per connection.
 - Inspect the API through Swagger UI and ReDoc.
 
 ## Stack
@@ -90,7 +89,6 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 Open the UI at [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-
 ## Multiple cluster connections
 
 Each Elastic Lens installation can save multiple Elasticsearch connection profiles. Select the active cluster from the sidebar. The default `.env` connection remains available for existing installations.
@@ -103,7 +101,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 Copy the generated value into `ELASTIC_LENS_ENCRYPTION_KEY` in your private `.env` file. Back up this key securely with the SQLite database. If the key is lost or changed, saved credentials cannot be decrypted. Connection secrets are never returned by the profile API or stored in browser local storage.
 
-The browser sends the selected profile ID with API requests; each request resolves its own Elasticsearch client. The periodic monitoring worker collects metrics for the default connection and every saved profile.
+The browser sends the selected profile ID with API requests; each request resolves its own Elasticsearch client. 
 
 ## Document operations
 
@@ -139,9 +137,6 @@ FastAPI exposes interactive documentation automatically:
 | GET/POST | `/api/connections`                           | List or save cluster profiles    |
 | POST   | `/api/connections/{id}/test`                  | Test a saved cluster profile     |
 | DELETE | `/api/connections/{id}`                       | Remove a saved profile           |
-| GET    | `/api/monitoring/history`                     | Read cluster metric history      |
-| GET/POST | `/api/monitoring/alerts`                     | List or create alert rules       |
-| GET    | `/api/monitoring/events`                      | Read alert events                |
 
 ## Tests
 
@@ -151,31 +146,6 @@ Install the development dependencies and run the helper tests:
 pip install -r requirements-dev.txt
 pytest
 ```
-
-
-## Historical monitoring and alerts
-
-Elastic Lens can retain cluster metric snapshots locally in SQLite. The API exposes history, alert rules, and alert events:
-
-- `GET /api/monitoring/history` — retrieve recent metric snapshots.
-- `POST /api/monitoring/collect` — collect and save a snapshot immediately.
-- `GET /api/monitoring/alerts` and `POST /api/monitoring/alerts` — list or create threshold rules.
-- `DELETE /api/monitoring/alerts/{rule_id}` — remove a rule.
-- `GET /api/monitoring/events` — inspect alert events.
-
-Start the periodic collector in a separate terminal, using the same environment and data directory as the API:
-
-```bash
-python -m app.monitoring_worker
-```
-
-The collector records metrics every 60 seconds by default. Configure it with:
-
-- `ELASTIC_LENS_MONITOR_INTERVAL_SECONDS` — collection interval (minimum 15 seconds; default 60).
-- `ELASTIC_LENS_MONITOR_RETENTION_DAYS` — snapshot retention (default 30 days).
-- `ELASTIC_LENS_DATA_DIR` — directory for the local SQLite database (default `./data`).
-
-Only run one collector process for each installation. The collector stores data locally; it does not send metrics to an external service. Alerts currently create in-app event records; email and webhook delivery are not included. Indexing/search totals and average query latency are sampled from Elasticsearch's cumulative counters, not calculated as per-interval rates. Available alert metrics include unassigned shards, storage used percentage, JVM heap used percentage, document and index counts, active shards, indexing and search operation counters, and average query latency. An alert event is recorded when a rule changes from healthy to firing, and another event is recorded if it fires again after recovery.
 
 ## Safety notes
 
