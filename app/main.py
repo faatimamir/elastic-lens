@@ -7,6 +7,7 @@ from typing import Any
 
 from elasticsearch.exceptions import BadRequestError, ElasticsearchException, NotFoundError
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -68,7 +69,7 @@ async def validation_exception_handler(
 ) -> JSONResponse:
     return JSONResponse(
         status_code=422,
-        content={"error": "Invalid request", "details": exc.errors()},
+        content={"error": "Invalid request", "details": jsonable_encoder(exc.errors())},
     )
 
 
