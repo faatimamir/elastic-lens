@@ -567,3 +567,4 @@ dialog textarea {
 @media(max-width:1000px){.filter-controls{grid-template-columns:1fr 1fr}.filter-footer{align-items:flex-start;flex-direction:column}.active-filters{justify-content:flex-start}.cluster-details{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:700px){.cluster-details{grid-template-columns:1fr 1fr}.section-heading{align-items:flex-start;gap:10px}.dashboard-stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){.filter-controls{grid-template-columns:1fr}.cluster-details{grid-template-columns:1fr}.dashboard-stats{grid-template-columns:1fr}.filter-footer label{white-space:normal}}
+\n.brand{cursor:pointer}.brand:focus-visible{outline:2px solid #5d8dff;outline-offset:4px;border-radius:8px}\n
