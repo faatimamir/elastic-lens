@@ -79,6 +79,16 @@
         </div>
         <div id="fieldChips" class="chips"></div>
       </section>
+      <section class="panel aggregation-panel">
+        <div class="section-heading"><div><h2>Aggregation explorer</h2><p>Group, summarize, and chart mapped fields without writing Elasticsearch DSL.</p></div></div>
+        <div class="aggregation-controls">
+          <select id="aggregationType" aria-label="Aggregation type"><option value="terms">Top values</option><option value="date_histogram">Date histogram</option><option value="stats">Numeric statistics</option><option value="cardinality">Unique values</option></select>
+          <select id="aggregationField" aria-label="Aggregation field"><option value="">Select field…</option></select>
+          <select id="aggregationInterval" aria-label="Date interval" class="hidden"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="year">Year</option><option value="hour">Hour</option></select>
+          <button id="runAggregation" type="button" disabled>Run aggregation</button>
+        </div>
+        <div id="aggregationResult" class="aggregation-result"><span class="muted">Choose a field to explore its distribution or summary.</span></div>
+      </section>
       <section class="panel table-panel">
         <div id="tableWrap" class="table-wrap"><div class="welcome"><h2>Loading documents…</h2></div></div>
         <footer id="pagination" class="pagination hidden"><span id="resultCount"></span><div><button id="prevButton" class="secondary">Previous</button><span id="pageNumber"></span><button id="nextButton" class="secondary">Next</button></div></footer>
