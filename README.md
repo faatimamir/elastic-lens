@@ -175,7 +175,7 @@ The collector records metrics every 60 seconds by default. Configure it with:
 - `ELASTIC_LENS_MONITOR_RETENTION_DAYS` — snapshot retention (default 30 days).
 - `ELASTIC_LENS_DATA_DIR` — directory for the local SQLite database (default `./data`).
 
-Only run one collector process for each installation. The collector stores data locally; it does not send metrics to an external service. Available alert metrics are unassigned shards, storage used percentage, JVM heap used percentage, document count, index count, and active shards. An alert event is recorded when a rule changes from healthy to firing, and another event is recorded if it fires again after recovery.
+Only run one collector process for each installation. The collector stores data locally; it does not send metrics to an external service. Available alert metrics include unassigned shards, storage used percentage, JVM heap used percentage, document and index counts, active shards, indexing and search operation counters, and average query latency. An alert event is recorded when a rule changes from healthy to firing, and another event is recorded if it fires again after recovery.
 
 ## Safety notes
 
