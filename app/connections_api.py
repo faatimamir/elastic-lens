@@ -1,0 +1,65 @@
+"""Connection profile management endpoints."""
+
+import json
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from app import connections
+from app.elasticsearch import close_es_client
+
+
+router = APIRouter(prefix="/api/connections", tags=["connections"])
+
+
+class ConnectionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=80)
+    url: str = Field(min_length=1, max_length=2048)
+    auth_type: str = "none"
+    api_key: str | None = None
+    username: str | None = None
+    password: str | None = None
+
+
+@router.get("")
+def get_connections() -> list[dict[str, Any]]:
+    return connections.list_connections()
+
+
+@router.post("", status_code=201)
+def add_connection(payload: ConnectionPayload) -> dict[str, Any]:
+    secret = None
+    if payload.auth_type == "api_key":
+        secret = payload.api_key
+    elif payload.auth_type == "basic":
+        if not payload.username or not payload.password:
+            raise HTTPException(status_code=400, detail="Username and password are required")
+        secret = json.dumps(
+            {"username": payload.username, "password": payload.password},
+            separators=(",", ":"),
+        )
+    elif payload.auth_type != "none":
+        raise HTTPException(status_code=400, detail="Unsupported authentication type")
+
+    try:
+        return connections.create_connection(
+            payload.name,
+            payload.url,
+            payload.auth_type,
+            secret,
+        )
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.delete("/{connection_id}")
+def remove_connection(connection_id: str) -> dict[str, Any]:
+    if not connections.delete_connection(connection_id):
+        raise HTTPException(status_code=404, detail="Connection profile not found")
+    close_es_client(connection_id)
+    return {"deleted": True, "id": connection_id}
