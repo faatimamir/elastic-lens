@@ -622,3 +622,9 @@ async def select_cluster_connection(request: Request, call_next):
 from app.connections_api import router as connections_router
 
 app.include_router(connections_router)
+
+from app.aggregation_api import router as aggregation_router
+from app.document_api import router as document_router
+
+app.include_router(aggregation_router)
+app.include_router(document_router)
