@@ -58,9 +58,6 @@ def get_es_client() -> Elasticsearch:
             credentials = json.loads(profile["secret"])
             options["basic_auth"] = (credentials["username"], credentials["password"])
 
-    if len(_clients) >= 16:
-        old_key = next(iter(_clients))
-        _clients.pop(old_key).close()
     client = Elasticsearch(url, **options)
     _clients[connection_id] = client
     return client
