@@ -1124,3 +1124,93 @@ dialog textarea{min-height:260px;resize:vertical;background:#111827;color:#d9e2f
 .documents-table td:nth-child(2){min-width:0;max-width:none}
 .documents-table .actions-column{min-width:150px}
 @media(max-width:760px){.documents-table{min-width:max-content}}
+
+
+/* Explicit active sort state and discoverable column resize affordances */
+.documents-table thead th {
+  position: sticky;
+  isolation: isolate;
+  background: #f3f5fb;
+}
+.documents-table thead th.sortable-column {
+  background: #f0f2f8;
+}
+.documents-table thead th.sortable-column .column-sort {
+  cursor: pointer;
+  color: #4f5b73;
+  padding: 0 15px 0 8px;
+}
+.documents-table thead th.sortable-column .column-sort:focus-visible {
+  outline: 2px solid #625bd5;
+  outline-offset: -3px;
+  border-radius: 5px;
+}
+.documents-table thead th[aria-sort="ascending"],
+.documents-table thead th[aria-sort="descending"] {
+  background: #e9e8ff;
+  box-shadow: inset 0 3px 0 #625bd5, inset 0 -1px 0 #d7d4ff;
+}
+.documents-table thead th[aria-sort="ascending"] .column-sort,
+.documents-table thead th[aria-sort="descending"] .column-sort {
+  color: #4039a7;
+  font-weight: 800;
+}
+.documents-table .sort-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 4px 6px;
+  border: 1px solid #dfe2ed;
+  border-radius: 5px;
+  background: #fff;
+  color: #7b8498;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .035em;
+}
+.documents-table th[aria-sort="ascending"] .sort-indicator,
+.documents-table th[aria-sort="descending"] .sort-indicator {
+  border-color: #c7c3ff;
+  background: #625bd5;
+  color: #fff;
+}
+.documents-table th .column-resizer {
+  z-index: 4;
+  top: 0;
+  right: -1px;
+  width: 13px;
+  height: 100%;
+  border: 0;
+  cursor: col-resize;
+  background: linear-gradient(to right, transparent 0 5px, #c2c8d5 5px 7px, transparent 7px);
+}
+.documents-table th .column-resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 7px;
+  height: 22px;
+  transform: translateY(-50%);
+  border-radius: 5px;
+  background: #aeb7c7;
+  box-shadow: 0 0 0 2px #fff;
+}
+.documents-table th .column-resizer:hover,
+.documents-table th .column-resizer:active {
+  background: linear-gradient(to right, transparent 0 4px, #8b84f0 4px 9px, transparent 9px);
+}
+.documents-table th .column-resizer:hover::after,
+.documents-table th .column-resizer:active::after {
+  background: #625bd5;
+  width: 8px;
+}
+.documents-table th .column-resizer:active {
+  cursor: col-resize;
+}
+.documents-table.resizing,
+.documents-table.resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
