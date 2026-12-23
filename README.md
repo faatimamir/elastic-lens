@@ -7,7 +7,7 @@
 
 **A practical Elasticsearch workbench for exploring clusters, managing indices, and working with documents.**
 
-Elastic Lens is an open-source Python package with a browser-based dashboard. Use the Python API in scripts and services, or launch the dashboard when you want to inspect a cluster interactively.
+Elastic Lens is a public Python package with a browser-based dashboard. Use the Python API in scripts and services, or launch the dashboard when you want to inspect a cluster interactively.
 
 - **PyPI:** https://pypi.org/project/elastic-lens/
 - **Latest release:** https://github.com/faatimamir/elastic-lens/releases/latest
