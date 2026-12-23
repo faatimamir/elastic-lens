@@ -237,6 +237,7 @@ def cluster_overview() -> dict[str, Any]:
         total_docs = 0
         total_indexing = 0
         total_searches = 0
+        total_query_time_ms = 0
         for row in rows:
             docs = int(row.get("docs.count") or 0)
             total_docs += docs
@@ -249,6 +250,7 @@ def cluster_overview() -> dict[str, Any]:
             query_time = search.get("query_time_in_millis", 0)
             total_indexing += indexing
             total_searches += query_total
+            total_query_time_ms += query_time
             try:
                 mapping_response = es.indices.get_mapping(index=index_name)
                 index_mapping = mapping_response.get(index_name)
@@ -295,6 +297,7 @@ def cluster_overview() -> dict[str, Any]:
             "heap_max_bytes": heap.get("heap_max_in_bytes"),
             "indexing_total": total_indexing,
             "search_total": total_searches,
+            "avg_query_ms": round(total_query_time_ms / total_searches, 2) if total_searches else None,
             "indices": indices,
         }
     except Exception as error:
