@@ -1,0 +1,391 @@
+"""FastAPI application for exploring and managing Elasticsearch indices."""
+
+from contextlib import asynccontextmanager
+import logging
+from pathlib import Path
+from typing import Any
+
+from elasticsearch.exceptions import BadRequestError, ElasticsearchException, NotFoundError
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.elasticsearch import close_es_client, get_es_client
+from app.index_utils import get_index_fields, source_value, validate_index
+
+logger = logging.getLogger(__name__)
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class DocumentPayload(BaseModel):
+    """Validated document body used by create and replace operations."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str | None = None
+    document: dict[str, Any] = Field(
+        description="The complete Elasticsearch document _source object."
+    )
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    close_es_client()
+
+
+app = FastAPI(
+    title="Elastic Lens API",
+    description="A small API and browser UI for inspecting Elasticsearch indices.",
+    version="2.0.0",
+    lifespan=lifespan,
+)
+app.mount(
+    "/static",
+    StaticFiles(directory=str(BASE_DIR / "static")),
+    name="static",
+)
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
+    # Keep the {"error": ...} shape consumed by the existing browser UI.
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error": exc.detail},
+        headers=exc.headers,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    _: Request,
+    exc: RequestValidationError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"error": "Invalid request", "details": exc.errors()},
+    )
+
+
+def to_http_exception(error: Exception) -> HTTPException:
+    """Translate service and Elasticsearch errors into useful API responses."""
+    if isinstance(error, HTTPException):
+        return error
+    if isinstance(error, ValueError):
+        return HTTPException(status_code=400, detail=str(error))
+    if isinstance(error, NotFoundError):
+        return HTTPException(status_code=404, detail="Document or resource not found")
+    if isinstance(error, BadRequestError):
+        return HTTPException(status_code=400, detail=str(error))
+    if isinstance(error, ElasticsearchException):
+        logger.warning("Elasticsearch request failed: %s", error)
+        return HTTPException(
+            status_code=503,
+            detail="Elasticsearch request failed. Check the connection and server logs.",
+        )
+    logger.exception("Unexpected API error", exc_info=error)
+    return HTTPException(status_code=500, detail="An unexpected server error occurred")
+
+
+def fields_for(index: str) -> list[dict[str, Any]]:
+    return get_index_fields(get_es_client(), validate_index(index))
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def home(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={},
+    )
+
+
+@app.get("/api/health")
+def health() -> JSONResponse:
+    try:
+        info = get_es_client().info()
+        return JSONResponse(
+            {
+                "connected": True,
+                "cluster": info.get("cluster_name"),
+                "version": info.get("version", {}).get("number"),
+            }
+        )
+    except Exception as error:
+        logger.warning("Elasticsearch health check failed: %s", error)
+        return JSONResponse(
+            status_code=503,
+            content={"connected": False, "error": str(error)},
+        )
+
+
+@app.get("/api/indices")
+def list_indices() -> list[dict[str, Any]]:
+    try:
+        response = get_es_client().cat.indices(
+            index="*,-.*",
+            format="json",
+            h="index,docs.count,store.size,health,status",
+        )
+        rows = list(getattr(response, "body", response))
+        rows.sort(key=lambda row: row["index"].lower())
+        return rows
+    except Exception as error:
+        raise to_http_exception(error) from error
+
+
+@app.get("/api/indices/{index}/fields")
+def list_fields(index: str) -> list[dict[str, Any]]:
+    try:
+        return fields_for(index)
+    except Exception as error:
+        raise to_http_exception(error) from error
+
+
+@app.get("/api/indices/{index}/field-values")
+def list_field_values(
+    index: str,
+    field: str = Query(..., min_length=1),
+    q: str = "",
+) -> list[str]:
+    try:
+        index = validate_index(index)
+        field_name = field.strip()
+        prefix = q.strip()
+        field_info = next(
+            (item for item in fields_for(index) if item["name"] == field_name),
+            None,
+        )
+        if not field_info or not field_info["searchable"]:
+            raise ValueError("Select a searchable field")
+
+        es = get_es_client()
+        query: dict[str, Any] = (
+            {"match_all": {}}
+            if not prefix
+            else {"match_phrase_prefix": {field_name: {"query": prefix}}}
+        )
+
+        if field_info["supports_exact"]:
+            result = es.search(
+                index=index,
+                query=query,
+                size=0,
+                aggregations={
+                    "values": {
+                        "terms": {
+                            "field": field_info["exact_field"],
+                            "size": 30,
+                            "order": {"_count": "desc"},
+                        }
+                    }
+                },
+            )
+            return [
+                str(bucket["key"])
+                for bucket in result["aggregations"]["values"]["buckets"]
+            ]
+
+        result = es.search(
+            index=index,
+            query=query,
+            size=100,
+            source=[field_name],
+        )
+        values: list[str] = []
+        for hit in result["hits"]["hits"]:
+            value = source_value(hit.get("_source", {}), field_name)
+            candidates = value if isinstance(value, list) else [value]
+            for candidate in candidates:
+                if candidate is not None and str(candidate) not in values:
+                    values.append(str(candidate))
+        return values[:30]
+    except Exception as error:
+        raise to_http_exception(error) from error
+
+
+@app.get("/api/indices/{index}/documents")
+def list_documents(
+    index: str,
+    page: int = Query(1, ge=1),
+    size: int = Query(10, ge=1, le=100),
+    q: str = "",
+    field: str = "_all",
+    exact: bool = False,
+    sort_field: str = "",
+    sort_order: str = "asc",
+    act_title: str = "",
+    section_number: str = "",
+) -> dict[str, Any]:
+    try:
+        index = validate_index(index)
+        query_text = q.strip()
+        field = field.strip() or "_all"
+        sort_field = sort_field.strip()
+        all_fields: list[dict[str, Any]] | None = None
+
+        def find_field(name: str) -> dict[str, Any] | None:
+            nonlocal all_fields
+            if all_fields is None:
+                all_fields = fields_for(index)
+            return next((item for item in all_fields if item["name"] == name), None)
+
+        body: dict[str, Any] = {"match_all": {}}
+        if query_text:
+            if field != "_all" and exact:
+                field_info = find_field(field)
+                if not field_info:
+                    raise ValueError("Unknown search field")
+                body = (
+                    {"term": {field_info["exact_field"]: query_text}}
+                    if field_info["supports_exact"]
+                    else {"match_phrase": {field: query_text}}
+                )
+            else:
+                if field != "_all" and not find_field(field):
+                    raise ValueError("Unknown search field")
+                body = {
+                    "simple_query_string": {
+                        "query": query_text,
+                        "fields": ["*"] if field == "_all" else [field],
+                        "default_operator": "and",
+                    }
+                }
+
+        navigator_filters: list[dict[str, Any]] = []
+        for parameter, candidate_names in (
+            (act_title.strip(), ("act_title", "canonical_act_name", "canonical_title")),
+            (section_number.strip(), ("section_number", "section", "section_no")),
+        ):
+            if not parameter:
+                continue
+            if all_fields is None:
+                all_fields = fields_for(index)
+            matching_fields = [
+                item
+                for name in candidate_names
+                for item in all_fields
+                if item["name"] == name
+            ]
+            if not matching_fields:
+                raise ValueError("This index does not contain the requested legal navigator field")
+
+            alternatives: list[dict[str, Any]] = []
+            for field_info in matching_fields:
+                if field_info["supports_exact"]:
+                    alternatives.append(
+                        {"term": {field_info["exact_field"]: parameter}}
+                    )
+                else:
+                    alternatives.append(
+                        {"match_phrase": {field_info["name"]: parameter}}
+                    )
+            navigator_filters.append(
+                {"bool": {"should": alternatives, "minimum_should_match": 1}}
+            )
+
+        if navigator_filters:
+            body = {"bool": {"must": [body], "filter": navigator_filters}}
+
+        search_options: dict[str, Any] = {
+            "index": index,
+            "query": body,
+            "from_": (page - 1) * size,
+            "size": size,
+            "track_total_hits": True,
+        }
+        if sort_field:
+            field_info = find_field(sort_field)
+            if not field_info:
+                raise ValueError("Unknown sort field")
+            if field_info["type"] == "text" and not field_info["supports_exact"]:
+                raise ValueError(
+                    "This text field is not sortable because it has no keyword subfield"
+                )
+            direction = sort_order.lower()
+            if direction not in {"asc", "desc"}:
+                direction = "asc"
+            search_options["sort"] = [
+                {
+                    field_info["exact_field"]: {
+                        "order": direction,
+                        "missing": "_last",
+                    }
+                }
+            ]
+
+        result = get_es_client().search(**search_options)
+        hits = [
+            {
+                "_id": hit["_id"],
+                "_source": hit.get("_source", {}),
+                "_score": hit.get("_score"),
+            }
+            for hit in result["hits"]["hits"]
+        ]
+        return {
+            "documents": hits,
+            "total": result["hits"]["total"]["value"],
+            "page": page,
+            "size": size,
+        }
+    except Exception as error:
+        raise to_http_exception(error) from error
+
+
+@app.post("/api/indices/{index}/documents", status_code=201)
+def create_document(index: str, payload: DocumentPayload) -> dict[str, Any]:
+    try:
+        index = validate_index(index)
+        document_id = payload.id.strip() if payload.id else None
+        result = get_es_client().index(
+            index=index,
+            id=document_id,
+            document=payload.document,
+            refresh="wait_for",
+        )
+        return {"_id": result["_id"], "result": result["result"]}
+    except Exception as error:
+        raise to_http_exception(error) from error
+
+
+@app.put("/api/indices/{index}/documents/{document_id:path}")
+def update_document(
+    index: str,
+    document_id: str,
+    payload: DocumentPayload,
+) -> dict[str, Any]:
+    try:
+        index = validate_index(index)
+        if not document_id:
+            raise ValueError("Document ID is required")
+        result = get_es_client().index(
+            index=index,
+            id=document_id,
+            document=payload.document,
+            refresh="wait_for",
+        )
+        return {"_id": result["_id"], "result": result["result"]}
+    except Exception as error:
+        raise to_http_exception(error) from error
+
+
+@app.delete("/api/indices/{index}/documents/{document_id:path}")
+def delete_document(index: str, document_id: str) -> dict[str, Any]:
+    try:
+        index = validate_index(index)
+        if not document_id:
+            raise ValueError("Document ID is required")
+        result = get_es_client().delete(
+            index=index,
+            id=document_id,
+            refresh="wait_for",
+        )
+        return {"_id": result["_id"], "result": result["result"]}
+    except Exception as error:
+        raise to_http_exception(error) from error
