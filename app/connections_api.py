@@ -67,10 +67,10 @@ def remove_connection(connection_id: str) -> dict[str, Any]:
 
 @router.post("/{connection_id}/test")
 def test_connection(connection_id: str) -> dict[str, Any]:
-    if connections.get_connection(connection_id) is None:
-        raise HTTPException(status_code=404, detail="Connection profile not found")
     token = set_current_connection(connection_id)
     try:
+        if connections.get_connection(connection_id) is None:
+            raise HTTPException(status_code=404, detail="Connection profile not found")
         info = get_es_client().info()
         return {
             "connected": True,
