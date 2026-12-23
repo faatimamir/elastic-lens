@@ -212,7 +212,7 @@ function renderTable(){
       const saved=field==='_actions'?150:field==='_select'?48:state.columnWidths[columnWidthKey(field)]|| (field==='_id'?190:220);
       return `<col data-column="${escapeHtml(field)}" style="width:${saved}px">`;
     }).join('')}</colgroup>`;
-    const headers=`<th class="selection-column"><input id="selectAllDocuments" type="checkbox" aria-label="Select all documents on this page"></th><th class="id-column"><span>_id</span><i class="column-resizer" data-resize-column="_id" aria-label="Resize _id column"></i></th>${state.fields.map(field=>{
+    const headers=`<th class="selection-column"></th><th class="id-column"><span>_id</span><i class="column-resizer" data-resize-column="_id" aria-label="Resize _id column"></i></th>${state.fields.map(field=>{
       const active=state.sortField===field.name;
       const indicator=active?(state.sortOrder==='asc'?'↑ ASC':'↓ DESC'):'↕';
       const sortable=!!field.sortable;
