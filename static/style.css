@@ -1670,3 +1670,7 @@ dialog textarea,#viewJson { background: #17211d; color: #e2eae4; }
 .connection-remove:hover{background:#fff1f1;box-shadow:none}
 @media(max-width:900px){.alert-management{grid-template-columns:1fr}.alert-rule-form{grid-template-columns:1fr 1fr}.alert-rule-form button{grid-column:1/-1}}
 @media(max-width:560px){.monitoring-panel{padding:16px}.monitoring-panel .section-heading{align-items:flex-start;flex-direction:column}.alert-rule-form{grid-template-columns:1fr}.alert-rule-form button{grid-column:auto}.alert-event-item{align-items:flex-start;flex-direction:column;gap:4px}.alert-event-item small{margin-left:0}}
+
+.connection-test{width:100%;margin-top:6px;padding:7px 8px;border:1px solid #dce5df;border-radius:7px;background:#f4f8f4;color:#39765b;font-size:9px;box-shadow:none}
+.connection-test:hover{background:#eaf4ed;box-shadow:none}
+.connection-test:disabled{opacity:.6;cursor:wait}
