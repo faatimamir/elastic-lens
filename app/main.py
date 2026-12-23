@@ -606,10 +606,6 @@ def delete_document(index: str, document_id: str) -> dict[str, Any]:
         raise to_http_exception(error) from error
 
 
-from app.monitoring_api import router as monitoring_router
-
-app.include_router(monitoring_router)
-
 
 @app.middleware("http")
 async def select_cluster_connection(request: Request, call_next):
