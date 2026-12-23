@@ -1,0 +1,54 @@
+from fastapi.testclient import TestClient
+
+from app import main
+
+
+class FakeElasticsearch:
+    def info(self):
+        return {
+            "cluster_name": "local-test",
+            "version": {"number": "9.1.0"},
+        }
+
+
+def test_health_endpoint_reports_cluster(monkeypatch):
+    monkeypatch.setattr(main, "get_es_client", lambda: FakeElasticsearch())
+
+    with TestClient(main.app) as client:
+        response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "connected": True,
+        "cluster": "local-test",
+        "version": "9.1.0",
+    }
+
+
+def test_homepage_serves_existing_explorer_ui():
+    with TestClient(main.app) as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Elastic Lens" in response.text
+    assert "/static/app.js" in response.text
+
+
+def test_api_errors_keep_frontend_error_shape():
+    with TestClient(main.app) as client:
+        response = client.get("/api/indices/.security/fields")
+
+    assert response.status_code == 400
+    assert "error" in response.json()
+    assert "detail" not in response.json()
+
+
+def test_document_endpoint_rejects_non_object_source():
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/indices/legal_cases/documents",
+            json={"document": ["this", "must", "be", "an", "object"]},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "Invalid request"

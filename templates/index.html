@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Elastic Lens</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <aside class="sidebar">
@@ -33,6 +33,6 @@
   <dialog id="editorDialog"><form method="dialog" id="editorForm"><div class="dialog-head"><div><p class="eyebrow" id="dialogMode">NEW DOCUMENT</p><h2 id="dialogTitle">Add a row</h2></div><button value="cancel" class="icon-button">×</button></div><label>Document ID <span>(optional for new rows)</span><input id="documentId"></label><label>Document JSON<textarea id="documentJson" spellcheck="false"></textarea></label><p id="editorError" class="error"></p><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button id="saveButton" value="default">Save document</button></div></form></dialog>
   <dialog id="viewDialog"><div class="viewer"><div class="dialog-head"><div><p class="eyebrow">FULL DOCUMENT</p><h2 id="viewTitle">Document</h2></div><button id="closeView" type="button" class="icon-button" aria-label="Close document viewer">×</button></div><pre id="viewJson"></pre><div class="dialog-actions"><button id="closeViewBottom" type="button" class="secondary">Close</button><button id="copyView" type="button" class="secondary">Copy JSON</button><button id="editFromView" type="button">Edit document</button></div></div></dialog>
   <div id="toast" class="toast"></div>
-  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="/static/app.js"></script>
 </body>
 </html>
