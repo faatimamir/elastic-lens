@@ -74,20 +74,20 @@ def initialize_monitoring_store() -> None:
 
 
 def _metric_values(snapshot: dict[str, Any]) -> dict[str, float | None]:
-    total_storage = snapshot.get("storage_total_bytes")
-    available_storage = snapshot.get("storage_available_bytes")
-    heap_max = snapshot.get("heap_max_bytes")
-    heap_used = snapshot.get("heap_used_bytes")
+    total_storage = _number(snapshot.get("storage_total_bytes"))
+    available_storage = _number(snapshot.get("storage_available_bytes"))
+    heap_max = _number(snapshot.get("heap_max_bytes"))
+    heap_used = _number(snapshot.get("heap_used_bytes"))
     return {
         "unassigned_shards": _number(snapshot.get("unassigned_shards")),
         "storage_used_percent": (
             round((1 - available_storage / total_storage) * 100, 2)
-            if _positive(total_storage) and _number(available_storage) is not None
+            if _positive(total_storage) and available_storage is not None
             else None
         ),
         "heap_used_percent": (
             round(heap_used / heap_max * 100, 2)
-            if _positive(heap_max) and _number(heap_used) is not None
+            if _positive(heap_max) and heap_used is not None
             else None
         ),
         "documents_count": _number(snapshot.get("documents_count")),
