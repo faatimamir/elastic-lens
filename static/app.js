@@ -201,3 +201,42 @@ $('viewDialog').onclick=e=>{if(e.target===$('viewDialog'))closeViewer()};
 $('copyView').onclick=async()=>{await navigator.clipboard.writeText($('viewJson').textContent);toast('JSON copied')};
 $('editFromView').onclick=()=>{const doc=state.viewing;closeViewer();openEditor(doc)};
 loadOverview();
+
+
+function setupSidebarResize() {
+  const handle = $('sidebarResizer');
+  if (!handle) return;
+  const root = document.documentElement;
+  const savedWidth = Number(localStorage.getItem('elasticLensSidebarWidth'));
+  const applyWidth = width => {
+    const maxWidth = Math.min(520, window.innerWidth * 0.55);
+    const nextWidth = Math.max(210, Math.min(maxWidth, width));
+    root.style.setProperty('--sidebar-width', `${nextWidth}px`);
+    localStorage.setItem('elasticLensSidebarWidth', String(Math.round(nextWidth)));
+  };
+  if (Number.isFinite(savedWidth) && savedWidth >= 210) applyWidth(savedWidth);
+  let startX = 0;
+  let startWidth = 0;
+  handle.addEventListener('pointerdown', event => {
+    if (window.matchMedia('(max-width: 900px)').matches) return;
+    event.preventDefault();
+    startX = event.clientX;
+    startWidth = document.querySelector('.sidebar').getBoundingClientRect().width;
+    handle.classList.add('dragging');
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', event => {
+    if (!handle.hasPointerCapture(event.pointerId)) return;
+    applyWidth(startWidth + event.clientX - startX);
+  });
+  const stopResize = () => handle.classList.remove('dragging');
+  handle.addEventListener('pointerup', stopResize);
+  handle.addEventListener('pointercancel', stopResize);
+  handle.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    const current = document.querySelector('.sidebar').getBoundingClientRect().width;
+    applyWidth(current + (event.key === 'ArrowRight' ? 12 : -12));
+  });
+}
+setupSidebarResize();
