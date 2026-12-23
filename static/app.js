@@ -1,22 +1,145 @@
-const state={indices:[],index:null,fields:[],documents:[],page:1,size:10,total:0,editingId:null,viewing:null,suggestions:[],exactSearch:false,suggestTimer:null,actSuggestTimer:null};
+const state={indices:[],overview:null,index:null,fields:[],documents:[],page:1,size:20,total:0,filters:[],editingId:null,viewing:null};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 async function api(url,options={}){const response=await fetch(url,{headers:{'Content-Type':'application/json'},...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);return data}
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
-async function loadHealth(){try{const h=await api('/api/health');$('statusDot').className='online';$('statusText').textContent='Connected';$('clusterText').textContent=`${h.cluster} · ES ${h.version}`}catch(e){$('statusDot').className='offline';$('statusText').textContent='Disconnected';$('clusterText').textContent=e.message}}
-async function loadIndices(){try{state.indices=await api('/api/indices');renderIndices();if(state.index&&!state.indices.some(i=>i.index===state.index))state.index=null}catch(e){$('indexList').innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`}}
-function renderIndices(){const term=$('indexFilter').value.toLowerCase();const rows=state.indices.filter(x=>x.index.toLowerCase().includes(term));$('indexList').innerHTML=rows.length?rows.map(x=>`<button class="index-item ${x.index===state.index?'active':''}" data-index="${escapeHtml(x.index)}"><span>${escapeHtml(x.index)}</span><small>${Number(x['docs.count']||0).toLocaleString()}</small></button>`).join(''):'<div class="empty">No matching indices</div>';document.querySelectorAll('.index-item').forEach(b=>b.onclick=()=>selectIndex(b.dataset.index))}
-async function selectIndex(index){state.index=index;state.page=1;renderIndices();$('pageTitle').textContent=index;$('pageSubtitle').textContent='Loading mapping and documents…';['fieldSelect','searchInput','searchButton','addButton','sortField','sortOrder','applySort'].forEach(id=>$(id).disabled=false);try{state.fields=await api(`/api/indices/${encodeURIComponent(index)}/fields`);renderFields();await loadDocuments()}catch(e){showTableError(e.message)}}
-function renderFields(){$('fieldSelect').innerHTML='<option value="_all">All fields</option>'+state.fields.filter(f=>f.searchable).map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} (${escapeHtml(f.type)})</option>`).join('');const numericTypes=new Set(['byte','short','integer','long','unsigned_long','half_float','float','double','scaled_float','date','date_nanos']);const sortable=state.fields.filter(f=>numericTypes.has(f.type)||(/section|chapter|article|page|year|number|count|order/i.test(f.name)&&(f.type!=='text'||f.supports_exact)));$('sortField').innerHTML='<option value="">Default relevance/order</option>'+sortable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} (${escapeHtml(f.type)})</option>`).join('');const hasAct=state.fields.some(f=>['act_title','canonical_act_name','canonical_title'].includes(f.name));const hasSection=state.fields.some(f=>['section_number','section','section_no'].includes(f.name));$('legalNavigator').classList.toggle('hidden',!(hasAct&&hasSection));if(hasAct&&hasSection)loadActTitles();$('fieldChips').innerHTML=state.fields.slice(0,18).map(f=>`<span class="chip">${escapeHtml(f.name)} <b>${escapeHtml(f.type)}</b></span>`).join('')+(state.fields.length>18?`<span class="chip">+${state.fields.length-18} more</span>`:'')}
-async function loadDocuments(){const params=new URLSearchParams({page:state.page,size:state.size,q:$('searchInput').value,field:$('fieldSelect').value,exact:state.exactSearch,sort_field:$('sortField').value,sort_order:$('sortOrder').value,act_title:$('actTitleInput').value,section_number:$('sectionNumberInput').value});try{const data=await api(`/api/indices/${encodeURIComponent(state.index)}/documents?${params}`);Object.assign(state,{documents:data.documents,total:data.total});renderStats();renderTable();$('pageSubtitle').textContent=`Automatic mapping · ${state.fields.length} fields discovered`}catch(e){showTableError(e.message)}}
-function renderStats(){const idx=state.indices.find(x=>x.index===state.index)||{};$('stats').classList.remove('hidden');$('stats').innerHTML=[['Documents',Number(idx['docs.count']||state.total).toLocaleString()],['Mapped fields',state.fields.length],['Storage',idx['store.size']||'—'],['Health',idx.health||'—']].map(([a,b])=>`<div class="stat"><small>${a}</small><strong>${escapeHtml(b)}</strong></div>`).join('')}
+function bytes(value){if(!value)return '0 B';const units=['B','KB','MB','GB','TB','PB'];let n=value,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return `${n.toFixed(i?1:0)} ${units[i]}`}
+function healthClass(value){return ['green','yellow','red'].includes(value)?value:'unknown'}
+async function loadOverview(){
+  try{
+    const data=await api('/api/overview');state.overview=data;state.indices=data.indices||[];
+    $('statusDot').className='online';$('statusText').textContent='Connected';$('clusterText').textContent=data.cluster_name||'Elasticsearch';
+    renderIndices();renderDashboard();
+  }catch(e){
+    $('statusDot').className='offline';$('statusText').textContent='Disconnected';$('clusterText').textContent=e.message;
+    $('dashboardStats').innerHTML=`<div class="dashboard-error">Could not load cluster overview: ${escapeHtml(e.message)}</div>`;
+    $('indexList').innerHTML='<div class="empty">Unable to load indices</div>';
+    $('dashboardTable').innerHTML='<div class="welcome"><h2>Could not connect to Elasticsearch</h2><p>Check your connection settings and refresh.</p></div>';
+  }
+}
+function renderIndices(){
+  $('indexCount').textContent=state.indices.length;
+  const term=$('indexFilter').value.trim().toLowerCase();
+  const rows=state.indices.filter(x=>x.name.toLowerCase().includes(term));
+  $('indexList').innerHTML=rows.length?rows.map(x=>`<button class="index-item ${x.name===state.index?'active':''}" data-index="${escapeHtml(x.name)}"><span class="index-name">${escapeHtml(x.name)}</span><small>${Number(x.documents||0).toLocaleString()}</small></button>`).join(''):'<div class="empty">No matching indices</div>';
+  document.querySelectorAll('.index-item').forEach(b=>b.onclick=()=>selectIndex(b.dataset.index));
+}
+function renderDashboard(){
+  const d=state.overview;if(!d)return;
+  $('pageEyebrow').textContent='CLUSTER OVERVIEW';$('pageTitle').textContent='Dashboard';$('pageSubtitle').textContent='Your Elasticsearch data at a glance.';
+  $('dashboardStats').innerHTML=[
+    ['Total indices',Number(d.indices_count||0).toLocaleString(),'Available data collections'],
+    ['Total documents',Number(d.documents_count||0).toLocaleString(),'Across all visible indices'],
+    ['Storage used',bytes(d.store_bytes),'Primary and replica store'],
+    ['Cluster health',(d.status||'unknown').toUpperCase(),`${d.number_of_nodes||0} connected nodes`,healthClass(d.status)]
+  ].map(([label,value,note,tone])=>`<div class="stat"><small>${label}</small><strong class="${tone||''}">${escapeHtml(value)}</strong><span>${escapeHtml(note)}</span></div>`).join('');
+  $('clusterHealthBadge').className=`health-badge ${healthClass(d.status)}`;$('clusterHealthBadge').textContent=(d.status||'unknown').toUpperCase();
+  $('clusterDetails').innerHTML=[
+    ['Cluster',d.cluster_name||'—'],['Nodes',Number(d.number_of_nodes||0).toLocaleString()],['Active shards',Number(d.active_shards||0).toLocaleString()],['Visible indices',Number(d.indices_count||0).toLocaleString()]
+  ].map(([k,v])=>`<div><small>${k}</small><strong>${escapeHtml(v)}</strong></div>`).join('');
+  $('indexTableCount').textContent=`${d.indices_count||0} indices`;
+  if(!state.indices.length){$('dashboardTable').innerHTML='<div class="welcome"><h2>No indices found</h2><p>When your Elasticsearch cluster has indices, they will appear here.</p></div>';return}
+  $('dashboardTable').innerHTML=`<table><thead><tr><th>Index name</th><th>Documents</th><th>Storage</th><th>Health</th><th>Status</th><th></th></tr></thead><tbody>${state.indices.map(x=>`<tr class="index-row" data-open-index="${escapeHtml(x.name)}"><td class="index-name-cell">${escapeHtml(x.name)}</td><td>${Number(x.documents||0).toLocaleString()}</td><td>${escapeHtml(x.size||'—')}</td><td><span class="health-dot ${healthClass(x.health)}"></span>${escapeHtml(x.health||'unknown')}</td><td>${escapeHtml(x.status||'—')}</td><td><button class="open-index secondary" data-open-index="${escapeHtml(x.name)}">Open index →</button></td></tr>`).join('')}</tbody></table>`;
+  document.querySelectorAll('[data-open-index]').forEach(el=>el.onclick=()=>selectIndex(el.dataset.openIndex));
+}
+async function selectIndex(index){
+  state.index=index;state.page=1;state.filters=[];renderIndices();
+  $('dashboardView').classList.add('hidden');$('explorerView').classList.remove('hidden');
+  $('pageEyebrow').textContent='INDEX EXPLORER';$('pageTitle').textContent=index;$('pageSubtitle').textContent='Loading mapping and documents…';
+  ['fieldSelect','searchInput','searchButton','addButton','sortField','sortOrder','filterField','filterOperator','filterValue','addFilter'].forEach(id=>$(id).disabled=false);
+  try{state.fields=await api(`/api/indices/${encodeURIComponent(index)}/fields`);renderFields();await loadDocuments()}catch(e){showTableError(e.message)}
+}
+function renderFields(){
+  const searchable=state.fields.filter(f=>f.searchable);
+  $('fieldSelect').innerHTML='<option value="_all">All fields</option>'+searchable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} (${escapeHtml(f.type)})</option>`).join('');
+  $('filterField').innerHTML='<option value="">Select a field…</option>'+searchable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} · ${escapeHtml(f.type)}</option>`).join('');
+  const sortable=state.fields.filter(f=>f.sortable);
+  $('sortField').innerHTML='<option value="">Default order</option>'+sortable.map(f=>`<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)}</option>`).join('');
+  $('fieldChips').innerHTML=state.fields.slice(0,24).map(f=>`<span class="chip">${escapeHtml(f.name)} <b>${escapeHtml(f.type)}</b></span>`).join('')+(state.fields.length>24?`<span class="chip">+${state.fields.length-24} more</span>`:'');
+  $('pageSubtitle').textContent=`${state.fields.length} mapped fields · ${state.indices.find(i=>i.name===state.index)?.documents?.toLocaleString()||0} documents`;
+  updateOperatorOptions();
+}
+function selectedFilterField(){return state.fields.find(f=>f.name===$('filterField').value)}
+function updateOperatorOptions(){
+  const f=selectedFilterField();const ops=[];
+  if(f){
+    if(f.type==='text'){if(f.supports_exact)ops.push(['eq','Equals']);ops.push(['contains','Contains words'],['phrase','Exact phrase'])}
+    else if(['byte','short','integer','long','unsigned_long','half_float','float','double','scaled_float','date','date_nanos'].includes(f.type)){ops.push(['eq','Equals'],['gt','Greater than'],['gte','Greater than or equal'],['lt','Less than'],['lte','Less than or equal'])}
+    else ops.push(['eq','Equals']);
+    ops.push(['exists','Exists'],['missing','Is missing']);
+  }
+  $('filterOperator').innerHTML=ops.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+  $('filterOperator').disabled=!f;$('filterValue').disabled=!f;
+  $('filterValue').placeholder=f&&['exists','missing'].includes(ops[0]?.[0])?'No value needed':'Enter a value…';
+  $('addFilter').disabled=!f;
+  const op=$('filterOperator').value;$('filterValue').disabled=!f||['exists','missing'].includes(op);
+}
+function addCurrentFilter(){
+  const field=$('filterField').value,operator=$('filterOperator').value,value=$('filterValue').value.trim();
+  if(!field){toast('Select a field first');return}
+  if(!['exists','missing'].includes(operator)&&!value){toast('Enter a value for this filter');return}
+  if(state.filters.length>=20){toast('You can add up to 20 filters');return}
+  state.filters.push({field,operator,value:['exists','missing'].includes(operator)?null:coerceValue(selectedFilterField(),value)});
+  state.page=1;$('filterValue').value='';renderActiveFilters();loadDocuments();
+}
+function coerceValue(field,value){
+  if(field.type==='boolean')return value.toLowerCase()==='true';
+  if(['byte','short','integer','long','unsigned_long','half_float','float','double','scaled_float'].includes(field.type)){const n=Number(value);return Number.isNaN(n)?value:n}
+  return value;
+}
+function renderActiveFilters(){
+  $('activeFilters').innerHTML=state.filters.length?state.filters.map((f,i)=>`<span class="filter-pill"><span>${escapeHtml(f.field)} <b>${escapeHtml(f.operator)}</b> ${f.value===null?'':escapeHtml(f.value)}</span><button type="button" data-remove-filter="${i}" aria-label="Remove filter">×</button></span>`).join(''):'<span class="muted">No filters applied</span>';
+  document.querySelectorAll('[data-remove-filter]').forEach(b=>b.onclick=()=>{state.filters.splice(Number(b.dataset.removeFilter),1);state.page=1;renderActiveFilters();loadDocuments()});
+}
+async function loadDocuments(){
+  if(!state.index)return;
+  const params=new URLSearchParams({page:state.page,size:state.size,q:$('searchInput').value,field:$('fieldSelect').value,sort_field:$('sortField').value,sort_order:$('sortOrder').value,filters:JSON.stringify(state.filters),filter_logic:$('filterLogic').value});
+  try{const data=await api(`/api/indices/${encodeURIComponent(state.index)}/documents?${params}`);Object.assign(state,{documents:data.documents,total:data.total});renderStats();renderTable()}catch(e){showTableError(e.message)}
+}
+function renderStats(){
+  const idx=state.indices.find(x=>x.name===state.index)||{};
+  $('stats').innerHTML=[['Documents',Number(idx.documents??state.total).toLocaleString()],['Mapped fields',state.fields.length],['Storage',idx.size||'—'],['Index health',(idx.health||'unknown').toUpperCase()]].map(([a,b])=>`<div class="stat"><small>${a}</small><strong>${escapeHtml(b)}</strong></div>`).join('');
+}
 function display(v){if(v===null)return 'null';if(typeof v==='object')return JSON.stringify(v);return String(v)}
-function renderTable(){if(!state.documents.length){$('tableWrap').innerHTML='<div class="welcome"><div class="welcome-icon">∅</div><h2>No documents found</h2><p>Try a different query or add a row.</p></div>'}else{const fieldNames=[...new Set(state.documents.flatMap(d=>Object.keys(d._source)))].slice(0,12);$('tableWrap').innerHTML=`<table><thead><tr><th>_id</th>${fieldNames.map(f=>`<th>${escapeHtml(f)}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${state.documents.map((d,i)=>`<tr><td class="id-cell" title="${escapeHtml(d._id)}">${escapeHtml(d._id)}</td>${fieldNames.map(f=>`<td title="${escapeHtml(display(d._source[f]))}">${escapeHtml(display(d._source[f]))}</td>`).join('')}<td><div class="actions"><button class="secondary" data-view="${i}">View</button><button data-edit="${i}">Edit</button><button class="delete" data-delete="${i}">Delete</button></div></td></tr>`).join('')}</tbody></table>`;document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openViewer(state.documents[+b.dataset.view]));document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(state.documents[+b.dataset.edit]));document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>removeDocument(state.documents[+b.dataset.delete]))}$('pagination').classList.remove('hidden');const first=state.total?(state.page-1)*state.size+1:0;const last=Math.min(state.page*state.size,state.total);const sortNote=$('sortField').value?` · all results sorted by ${$('sortField').value} ${$('sortOrder').value} before loading this page`:'';$('resultCount').textContent=`Showing ${first.toLocaleString()}–${last.toLocaleString()} of ${state.total.toLocaleString()}${sortNote}`;$('pageNumber').textContent=`Page ${state.page} of ${Math.max(1,Math.ceil(state.total/state.size))}`;$('prevButton').disabled=state.page<=1;$('nextButton').disabled=state.page*state.size>=state.total}
+function renderTable(){
+  if(!state.documents.length){$('tableWrap').innerHTML='<div class="welcome"><div class="welcome-icon">∅</div><h2>No documents match</h2><p>Try changing or clearing your search and filters.</p></div>'}
+  else{
+    const fieldNames=[...new Set(state.documents.flatMap(d=>Object.keys(d._source)))].slice(0,12);
+    $('tableWrap').innerHTML=`<table><thead><tr><th>_id</th>${fieldNames.map(f=>`<th>${escapeHtml(f)}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${state.documents.map((d,i)=>`<tr><td class="id-cell" title="${escapeHtml(d._id)}">${escapeHtml(d._id)}</td>${fieldNames.map(f=>`<td title="${escapeHtml(display(d._source[f]))}">${escapeHtml(display(d._source[f]))}</td>`).join('')}<td><div class="actions"><button class="secondary" data-view="${i}">View</button><button data-edit="${i}">Edit</button><button class="delete" data-delete="${i}">Delete</button></div></td></tr>`).join('')}</tbody></table>`;
+    document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openViewer(state.documents[+b.dataset.view]));
+    document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(state.documents[+b.dataset.edit]));
+    document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>removeDocument(state.documents[+b.dataset.delete]));
+  }
+  $('pagination').classList.remove('hidden');const first=state.total?(state.page-1)*state.size+1:0,last=Math.min(state.page*state.size,state.total);
+  $('resultCount').textContent=`Showing ${first.toLocaleString()}–${last.toLocaleString()} of ${state.total.toLocaleString()} documents`;
+  $('pageNumber').textContent=`Page ${state.page} of ${Math.max(1,Math.ceil(state.total/state.size))}`;
+  $('prevButton').disabled=state.page<=1;$('nextButton').disabled=state.page*state.size>=state.total;
+}
 function showTableError(message){$('tableWrap').innerHTML=`<div class="welcome"><div class="welcome-icon">!</div><h2>Could not load data</h2><p>${escapeHtml(message)}</p></div>`}
-async function loadSuggestions(){const field=$('fieldSelect').value;if(field==='_all'){state.suggestions=[];$('fieldSuggestions').innerHTML='';return}try{const params=new URLSearchParams({field,q:$('searchInput').value});state.suggestions=await api(`/api/indices/${encodeURIComponent(state.index)}/field-values?${params}`);$('fieldSuggestions').innerHTML=state.suggestions.map(v=>`<option value="${escapeHtml(v)}"></option>`).join('')}catch(e){$('fieldSuggestions').innerHTML=''}}
-async function loadActTitles(){const actField=state.fields.find(f=>['act_title','canonical_act_name','canonical_title'].includes(f.name));if(!actField)return;try{const params=new URLSearchParams({field:actField.name,q:$('actTitleInput').value});const values=await api(`/api/indices/${encodeURIComponent(state.index)}/field-values?${params}`);$('actTitleSuggestions').innerHTML=values.map(v=>`<option value="${escapeHtml(v)}"></option>`).join('')}catch(e){$('actTitleSuggestions').innerHTML=''}}
 function openViewer(doc){state.viewing=doc;$('viewTitle').textContent=`Document ${doc._id}`;$('viewJson').textContent=JSON.stringify({_id:doc._id,_source:doc._source},null,2);$('viewDialog').showModal()}
-function openEditor(doc=null){state.editingId=doc?doc._id:null;$('dialogMode').textContent=doc?'EDIT DOCUMENT':'NEW DOCUMENT';$('dialogTitle').textContent=doc?'Edit row':'Add a row';$('documentId').value=doc?doc._id:'';$('documentId').disabled=!!doc;$('documentJson').value=JSON.stringify(doc?doc._source:{},null,2);$('editorError').textContent='';$('editorDialog').showModal()}
-async function saveDocument(event){event.preventDefault();let document;try{document=JSON.parse($('documentJson').value);if(!document||Array.isArray(document)||typeof document!=='object')throw new Error('Enter a JSON object.')}catch(e){$('editorError').textContent=`Invalid JSON: ${e.message}`;return}try{const editing=state.editingId!==null;const url=editing?`/api/indices/${encodeURIComponent(state.index)}/documents/${encodeURIComponent(state.editingId)}`:`/api/indices/${encodeURIComponent(state.index)}/documents`;await api(url,{method:editing?'PUT':'POST',body:JSON.stringify({id:$('documentId').value,document})});$('editorDialog').close();toast(editing?'Document updated':'Document added');await Promise.all([loadIndices(),loadDocuments()])}catch(e){$('editorError').textContent=e.message}}
-async function removeDocument(doc){if(!confirm(`Delete document "${doc._id}"? This cannot be undone.`))return;try{await api(`/api/indices/${encodeURIComponent(state.index)}/documents/${encodeURIComponent(doc._id)}`,{method:'DELETE'});toast('Document deleted');await Promise.all([loadIndices(),loadDocuments()])}catch(e){toast(e.message)}}
-$('indexFilter').oninput=renderIndices;$('refreshButton').onclick=async()=>{await Promise.all([loadHealth(),loadIndices()]);if(state.index)await loadDocuments();toast('Data refreshed')};$('searchButton').onclick=()=>{state.page=1;state.exactSearch=$('fieldSelect').value!=='_all'&&state.suggestions.map(String).includes($('searchInput').value);loadDocuments()};$('searchInput').onkeydown=e=>{if(e.key==='Enter')$('searchButton').click()};$('searchInput').oninput=()=>{state.exactSearch=false;clearTimeout(state.suggestTimer);state.suggestTimer=setTimeout(loadSuggestions,250)};$('fieldSelect').onchange=()=>{$('fieldSuggestions').innerHTML='';state.suggestions=[];state.exactSearch=false;$('searchHint').textContent=$('fieldSelect').value==='_all'?'Search across every mapped field':'Type to see existing values, then select one for an exact filter';loadSuggestions()};$('applySort').onclick=()=>{state.page=1;loadDocuments()};$('sortField').onchange=()=>$('applySort').click();$('sortOrder').onchange=()=>$('applySort').click();$('actTitleInput').oninput=()=>{clearTimeout(state.actSuggestTimer);state.actSuggestTimer=setTimeout(loadActTitles,250)};$('sectionNumberInput').onkeydown=e=>{if(e.key==='Enter')$('goToSection').click()};$('goToSection').onclick=()=>{if(!$('actTitleInput').value&&!$('sectionNumberInput').value){toast('Choose an Act or enter a section');return}state.page=1;loadDocuments()};$('clearNavigator').onclick=()=>{$('actTitleInput').value='';$('sectionNumberInput').value='';state.page=1;loadDocuments()};$('addButton').onclick=()=>openEditor();$('editorForm').onsubmit=saveDocument;$('prevButton').onclick=()=>{state.page--;loadDocuments()};$('nextButton').onclick=()=>{state.page++;loadDocuments()};const closeViewer=()=>{$('viewDialog').close();state.viewing=null};$('closeView').onclick=closeViewer;$('closeViewBottom').onclick=closeViewer;$('viewDialog').onclick=e=>{if(e.target===$('viewDialog'))closeViewer()};$('copyView').onclick=async()=>{await navigator.clipboard.writeText($('viewJson').textContent);toast('JSON copied')};$('editFromView').onclick=()=>{const doc=state.viewing;closeViewer();openEditor(doc)};loadHealth();loadIndices();
+function openEditor(doc=null){state.editingId=doc?doc._id:null;$('dialogMode').textContent=doc?'EDIT DOCUMENT':'NEW DOCUMENT';$('dialogTitle').textContent=doc?'Edit document':'Add a document';$('documentId').value=doc?doc._id:'';$('documentId').disabled=!!doc;$('documentJson').value=JSON.stringify(doc?doc._source:{},null,2);$('editorError').textContent='';$('editorDialog').showModal()}
+async function saveDocument(event){event.preventDefault();let document;try{document=JSON.parse($('documentJson').value);if(!document||Array.isArray(document)||typeof document!=='object')throw new Error('Enter a JSON object.')}catch(e){$('editorError').textContent=`Invalid JSON: ${e.message}`;return}try{const editing=state.editingId!==null;const url=editing?`/api/indices/${encodeURIComponent(state.index)}/documents/${encodeURIComponent(state.editingId)}`:`/api/indices/${encodeURIComponent(state.index)}/documents`;await api(url,{method:editing?'PUT':'POST',body:JSON.stringify({id:$('documentId').value,document})});$('editorDialog').close();toast(editing?'Document updated':'Document added');await loadOverview();await loadDocuments()}catch(e){$('editorError').textContent=e.message}}
+async function removeDocument(doc){if(!confirm(`Delete document "${doc._id}"? This cannot be undone.`))return;try{await api(`/api/indices/${encodeURIComponent(state.index)}/documents/${encodeURIComponent(doc._id)}`,{method:'DELETE'});toast('Document deleted');await loadOverview();await loadDocuments()}catch(e){toast(e.message)}}
+$('indexFilter').oninput=renderIndices;
+$('refreshButton').onclick=async()=>{await loadOverview();if(state.index)await loadDocuments();toast('Cluster data refreshed')};
+$('searchButton').onclick=()=>{state.page=1;loadDocuments()};
+$('searchInput').onkeydown=e=>{if(e.key==='Enter')$('searchButton').click()};
+$('fieldSelect').onchange=()=>{$('searchInput').placeholder=$('fieldSelect').value==='_all'?'Search all fields…':`Search in ${$('fieldSelect').value}…`};
+$('filterField').onchange=updateOperatorOptions;
+$('filterOperator').onchange=()=>{$('filterValue').disabled=['exists','missing'].includes($('filterOperator').value);};
+$('filterValue').onkeydown=e=>{if(e.key==='Enter')addCurrentFilter()};
+$('addFilter').onclick=addCurrentFilter;
+$('clearFilters').onclick=()=>{state.filters=[];state.page=1;renderActiveFilters();loadDocuments()};
+$('filterLogic').onchange=()=>{state.page=1;loadDocuments()};
+$('sortField').onchange=()=>{state.page=1;loadDocuments()};
+$('sortOrder').onchange=()=>{state.page=1;loadDocuments()};
+$('addButton').onclick=()=>openEditor();
+$('editorForm').onsubmit=saveDocument;
+$('prevButton').onclick=()=>{state.page--;loadDocuments()};
+$('nextButton').onclick=()=>{state.page++;loadDocuments()};
+const closeViewer=()=>{$('viewDialog').close();state.viewing=null};
+$('closeView').onclick=closeViewer;$('closeViewBottom').onclick=closeViewer;
+$('viewDialog').onclick=e=>{if(e.target===$('viewDialog'))closeViewer()};
+$('copyView').onclick=async()=>{await navigator.clipboard.writeText($('viewJson').textContent);toast('JSON copied')};
+$('editFromView').onclick=()=>{const doc=state.viewing;closeViewer();openEditor(doc)};
+loadOverview();
