@@ -59,7 +59,7 @@ def add_alert_rule(payload: AlertRulePayload) -> dict[str, Any]:
 
 @router.delete("/alerts/{rule_id}")
 def remove_alert_rule(rule_id: int) -> dict[str, Any]:
-    if rule_id < 1 or not monitoring.delete_alert_rule(rule_id):
+    if rule_id < 1 or not monitoring.delete_alert_rule(rule_id, current_connection_id()):
         raise HTTPException(status_code=404, detail="Alert rule not found")
     return {"deleted": True, "id": rule_id}
 
