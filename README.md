@@ -116,6 +116,31 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
+
+## Historical monitoring and alerts
+
+Elastic Lens can retain cluster metric snapshots locally in SQLite. The API exposes history, alert rules, and alert events:
+
+- `GET /api/monitoring/history` — retrieve recent metric snapshots.
+- `POST /api/monitoring/collect` — collect and save a snapshot immediately.
+- `GET /api/monitoring/alerts` and `POST /api/monitoring/alerts` — list or create threshold rules.
+- `DELETE /api/monitoring/alerts/{rule_id}` — remove a rule.
+- `GET /api/monitoring/events` — inspect alert events.
+
+Start the periodic collector in a separate terminal, using the same environment and data directory as the API:
+
+```bash
+python -m app.monitoring_worker
+```
+
+The collector records metrics every 60 seconds by default. Configure it with:
+
+- `ELASTIC_LENS_MONITOR_INTERVAL_SECONDS` — collection interval (minimum 15 seconds; default 60).
+- `ELASTIC_LENS_MONITOR_RETENTION_DAYS` — snapshot retention (default 30 days).
+- `ELASTIC_LENS_DATA_DIR` — directory for the local SQLite database (default `./data`).
+
+Only run one collector process for each installation. The collector stores data locally; it does not send metrics to an external service. Available alert metrics are unassigned shards, storage used percentage, JVM heap used percentage, document count, index count, and active shards. An alert event is recorded when a rule changes from healthy to firing, and another event is recorded if it fires again after recovery.
+
 ## Safety notes
 
 - Editing replaces the selected document's complete `_source`; it is not a partial update.
