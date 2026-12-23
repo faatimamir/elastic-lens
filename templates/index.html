@@ -50,6 +50,22 @@
         <div class="section-heading"><div><h2>Index activity</h2><p>Cumulative indexing and search operations reported by Elasticsearch since node/index counters began.</p></div><span class="metric-note">Cumulative counters · not a time series</span></div>
         <div id="activityMetrics" class="activity-metrics"><span class="muted">Loading activity metrics…</span></div>
       </section>
+      <section class="panel monitoring-panel">
+        <div class="section-heading"><div><h2>Historical monitoring</h2><p>Saved cluster metrics collected by the background worker.</p></div><select id="monitorMetric" aria-label="Historical metric"><option value="storage_used_percent">Storage used %</option><option value="heap_used_percent">JVM heap used %</option><option value="unassigned_shards">Unassigned shards</option><option value="active_shards">Active shards</option><option value="documents_count">Documents</option><option value="indices_count">Indices</option></select></div>
+        <div id="monitoringChart" class="monitoring-chart"><span class="muted">Loading metric history…</span></div>
+        <div class="alert-management">
+          <div><h3>Alert rules</h3><p>Rules are scoped to the selected cluster connection.</p></div>
+          <form id="alertRuleForm" class="alert-rule-form">
+            <input id="alertRuleName" required maxlength="100" placeholder="Rule name" aria-label="Alert rule name">
+            <select id="alertRuleMetric" aria-label="Alert metric"><option value="unassigned_shards">Unassigned shards</option><option value="storage_used_percent">Storage used %</option><option value="heap_used_percent">JVM heap used %</option><option value="active_shards">Active shards</option><option value="documents_count">Documents</option><option value="indices_count">Indices</option></select>
+            <select id="alertRuleOperator" aria-label="Alert comparison"><option value="gte">≥</option><option value="gt">></option><option value="lte">≤</option><option value="lt"><</option><option value="eq">=</option></select>
+            <input id="alertRuleThreshold" type="number" step="any" required placeholder="Threshold" aria-label="Alert threshold">
+            <button type="submit">Add rule</button>
+          </form>
+          <div id="alertRulesList" class="alert-rules-list"><span class="muted">Loading alert rules…</span></div>
+        </div>
+        <div class="alert-events"><h3>Recent alert events</h3><div id="alertEventsList"><span class="muted">Loading alert events…</span></div></div>
+      </section>
       <section class="panel index-panel">
         <div class="section-heading"><div><h2>Index management & performance</h2><p>Inspect index health, storage, shards, indexing throughput counters, and search latency.</p></div><span id="indexTableCount" class="muted-count"></span></div>
         <div class="table-wrap dashboard-table-wrap" id="dashboardTable">
