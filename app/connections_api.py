@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import connections
-from app.elasticsearch import close_es_client
+from app.elasticsearch import close_es_client, reset_current_connection, set_current_connection, get_es_client
 
 
 router = APIRouter(prefix="/api/connections", tags=["connections"])
@@ -63,3 +63,22 @@ def remove_connection(connection_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Connection profile not found")
     close_es_client(connection_id)
     return {"deleted": True, "id": connection_id}
+
+
+@router.post("/{connection_id}/test")
+def test_connection(connection_id: str) -> dict[str, Any]:
+    if connections.get_connection(connection_id) is None:
+        raise HTTPException(status_code=404, detail="Connection profile not found")
+    token = set_current_connection(connection_id)
+    try:
+        info = get_es_client().info()
+        return {
+            "connected": True,
+            "cluster": info.get("cluster_name"),
+            "version": info.get("version", {}).get("number"),
+        }
+    except Exception as error:
+        from app.main import to_http_exception
+        raise to_http_exception(error) from error
+    finally:
+        reset_current_connection(token)
