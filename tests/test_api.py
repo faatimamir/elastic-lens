@@ -138,3 +138,64 @@ def test_mapping_aware_filter_builder_rejects_contains_on_keyword():
         assert "only available for text fields" in str(error)
     else:
         raise AssertionError("Expected an unsupported filter operation to be rejected")
+
+
+
+def test_mapping_vector_detection_finds_nested_dense_vector_fields():
+    mapping = {
+        "mappings": {
+            "properties": {
+                "content": {"type": "text"},
+                "metadata": {
+                    "properties": {
+                        "embedding": {"type": "dense_vector", "dims": 1536}
+                    }
+                },
+            }
+        }
+    }
+
+    assert main.mapping_has_vector_fields(mapping) is True
+
+
+def test_mapping_vector_detection_returns_false_without_vector_fields():
+    mapping = {
+        "mappings": {
+            "properties": {
+                "title": {"type": "text"},
+                "created_at": {"type": "date"},
+            }
+        }
+    }
+
+    assert main.mapping_has_vector_fields(mapping) is False
+
+
+def test_delete_index_endpoint_deletes_valid_index(monkeypatch):
+    class FakeIndices:
+        deleted = None
+
+        def delete(self, *, index):
+            self.deleted = index
+
+    fake_indices = FakeIndices()
+
+    class FakeElasticsearch:
+        indices = fake_indices
+
+    monkeypatch.setattr(main, "get_es_client", lambda: FakeElasticsearch())
+
+    with TestClient(main.app) as client:
+        response = client.delete("/api/indices/products")
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted": True, "index": "products"}
+    assert fake_indices.deleted == "products"
+
+
+def test_delete_index_endpoint_rejects_system_indices():
+    with TestClient(main.app) as client:
+        response = client.delete("/api/indices/.security")
+
+    assert response.status_code == 400
+    assert "error" in response.json()
