@@ -23,7 +23,7 @@ function renderIndices(){
   const term=$('indexFilter').value.trim().toLowerCase();
   const rows=state.indices.filter(x=>x.name.toLowerCase().includes(term));
   $('indexList').innerHTML=rows.length?rows.map(x=>{
-    const vectorLabel=x.has_vector===true?'Vector':x.has_vector===false?'No vector':'Vector ?';
+    const vectorLabel=x.has_vector===true?'Vector':x.has_vector===false?'No vector':'Unknown';
     const vectorClass=x.has_vector===true?'has-vector':x.has_vector===false?'no-vector':'vector-unknown';
     const vectorTitle=x.has_vector===true?'Vector field found in mapping':x.has_vector===false?'No vector field found in mapping':'Could not inspect this index mapping';
     return `<div class="index-entry">
