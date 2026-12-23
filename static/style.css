@@ -1102,3 +1102,25 @@ dialog textarea{min-height:260px;resize:vertical;background:#111827;color:#d9e2f
   .pagination{align-items:flex-start;flex-direction:column}
   .pagination>div{width:100%;justify-content:space-between}
 }
+
+
+/* Database-style document grid: sortable headers and draggable column widths */
+.table-panel .table-wrap{max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.documents-table{width:max-content;min-width:100%;table-layout:fixed}
+.documents-table col{width:220px}
+.documents-table col[data-column="_id"]{width:190px}
+.documents-table col[data-column="_actions"]{width:150px}
+.documents-table thead th{position:sticky;top:0;z-index:2;height:43px;padding:0 12px;overflow:visible}
+.documents-table thead th .column-sort{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:42px;padding:0 7px 0 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#68748b;text-align:left;font:inherit;letter-spacing:inherit;text-transform:inherit;white-space:nowrap}
+.documents-table thead th .column-sort:hover:not(:disabled){transform:none;background:transparent;box-shadow:none;color:#5149c9}
+.documents-table thead th .column-sort:disabled{opacity:.7;cursor:default}
+.documents-table .sort-indicator{flex:0 0 auto;color:#a2aabc;font-size:13px;font-weight:700;letter-spacing:0}
+.documents-table th[aria-sort="ascending"] .sort-indicator,
+.documents-table th[aria-sort="descending"] .sort-indicator{color:#6258e8}
+.documents-table th .column-resizer{position:absolute;top:8px;right:0;width:7px;height:calc(100% - 16px);cursor:col-resize;touch-action:none;border-right:2px solid transparent}
+.documents-table th .column-resizer:hover,
+.documents-table th .column-resizer:active{border-right-color:#8b84f0}
+.documents-table td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:none}
+.documents-table td:nth-child(2){min-width:0;max-width:none}
+.documents-table .actions-column{min-width:150px}
+@media(max-width:760px){.documents-table{min-width:max-content}}
