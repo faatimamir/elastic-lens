@@ -1,7 +1,7 @@
 """Elasticsearch client configuration and per-connection lifecycle helpers."""
 
 from contextvars import ContextVar
-from functools import lru_cache
+import json
 import os
 
 from dotenv import load_dotenv
@@ -14,6 +14,7 @@ load_dotenv()
 _current_connection_id: ContextVar[str | None] = ContextVar(
     "elastic_lens_connection_id", default=None
 )
+_clients: dict[str | None, Elasticsearch] = {}
 
 
 def set_current_connection(connection_id: str | None):
@@ -25,8 +26,12 @@ def reset_current_connection(token) -> None:
     _current_connection_id.reset(token)
 
 
-@lru_cache(maxsize=16)
-def _client_for_connection(connection_id: str | None) -> Elasticsearch:
+def get_es_client() -> Elasticsearch:
+    """Return the client selected by the current request, or the .env default."""
+    connection_id = _current_connection_id.get()
+    if connection_id in _clients:
+        return _clients[connection_id]
+
     timeout = float(os.getenv("ELASTICSEARCH_REQUEST_TIMEOUT", "30"))
     options: dict[str, object] = {"request_timeout": timeout}
     if connection_id is None:
@@ -50,22 +55,24 @@ def _client_for_connection(connection_id: str | None) -> Elasticsearch:
         if profile["auth_type"] == "api_key":
             options["api_key"] = profile["secret"]
         elif profile["auth_type"] == "basic":
-            import json
-
             credentials = json.loads(profile["secret"])
             options["basic_auth"] = (credentials["username"], credentials["password"])
-    return Elasticsearch(url, **options)
+
+    if len(_clients) >= 16:
+        old_key = next(iter(_clients))
+        _clients.pop(old_key).close()
+    client = Elasticsearch(url, **options)
+    _clients[connection_id] = client
+    return client
 
 
-def get_es_client() -> Elasticsearch:
-    """Return the client selected by the current request, or the .env default."""
-    return _client_for_connection(_current_connection_id.get())
-
-
-def close_es_client() -> None:
-    """Close all cached clients during application shutdown."""
-    for client in _client_for_connection.cache_info() and list(_client_for_connection.cache_parameters() for _ in []):
+def close_es_client(connection_id: str | None = None) -> None:
+    """Close one client or all cached clients during application shutdown."""
+    if connection_id is not None:
+        client = _clients.pop(connection_id, None)
+        if client is not None:
+            client.close()
+        return
+    for client in _clients.values():
         client.close()
-    # functools does not expose cached values; known connection IDs are closed
-    # by clearing the cache. The underlying transport is closed at process exit.
-    _client_for_connection.cache_clear()
+    _clients.clear()
