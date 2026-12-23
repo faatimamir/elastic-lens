@@ -141,6 +141,7 @@ def record_snapshot(
         )
         cutoff = (datetime.now(timezone.utc) - timedelta(days=max(1, retention_days))).isoformat()
         db.execute("DELETE FROM metric_snapshots WHERE collected_at < ?", (cutoff,))
+        db.execute("DELETE FROM alert_events WHERE fired_at < ?", (cutoff,))
         _evaluate_rules(db, metrics, collected_at, connection_id)
         snapshot_id = cursor.lastrowid
     return {"id": snapshot_id, "collected_at": collected_at, "metrics": metrics}
