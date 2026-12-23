@@ -1,4 +1,4 @@
-const state={indices:[],overview:null,index:null,fields:[],documents:[],page:1,size:20,total:0,filters:[],sortField:"",sortOrder:"",columnWidths:{},editingId:null,viewing:null,selectedIds:[],connections:[],activeConnection:localStorage.getItem('elasticLensActiveConnection')||''};
+const state={indices:[],overview:null,index:null,fields:[],documents:[],page:1,size:20,total:0,filters:[],sortField:"",sortOrder:"",columnWidths:{},editingId:null,viewing:null,selectedIds:[],connections:[],monitoringHistory:[],activeConnection:localStorage.getItem('elasticLensActiveConnection')||''};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 async function api(url,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(state.activeConnection)headers['X-Elastic-Lens-Connection']=state.activeConnection;const response=await fetch(url,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);return data}
@@ -9,7 +9,7 @@ async function loadOverview(){
   try{
     const data=await api('/api/overview');state.overview=data;state.indices=data.indices||[];
     $('statusDot').className='online';$('statusText').textContent='Connected';$('clusterText').textContent=data.cluster_name||'Elasticsearch';
-    renderIndices();renderDashboard();if(state.index){$('pageEyebrow').textContent='INDEX EXPLORER';$('pageTitle').textContent=state.index;$('pageSubtitle').textContent='Documents and mapping-aware filters'}
+    renderIndices();renderDashboard();loadMonitoring();if(state.index){$('pageEyebrow').textContent='INDEX EXPLORER';$('pageTitle').textContent=state.index;$('pageSubtitle').textContent='Documents and mapping-aware filters'}
   }catch(e){
     $('statusDot').className='offline';$('statusText').textContent='Disconnected';$('clusterText').textContent=e.message;
     $('dashboardStats').innerHTML=`<div class="dashboard-error">Could not load cluster overview: ${escapeHtml(e.message)}</div>`;
@@ -318,6 +318,7 @@ async function loadConnections(){
     if(state.activeConnection&&!available){state.activeConnection='';localStorage.removeItem('elasticLensActiveConnection')}
     select.innerHTML='<option value="">Default (.env)</option>'+state.connections.map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} — ${escapeHtml(item.url)}</option>`).join('');
     select.value=state.activeConnection;
+    $('removeConnectionButton').classList.toggle('hidden',!state.activeConnection);
   }catch(error){toast(`Could not load connections: ${error.message}`)}
 }
 $('connectionSelect').onchange=async()=>{
@@ -424,3 +425,61 @@ function renderAggregationResult(result,type){
     return '<div class="aggregation-bar-row"><span title="'+escapeHtml(label)+'">'+escapeHtml(label)+'</span><div><i style="width:'+Math.max(1,count/max*100)+'%"></i></div><strong>'+count.toLocaleString()+'</strong></div>';
   }).join('')+'</div><p class="aggregation-total">'+Number(result.total).toLocaleString()+' matching documents · '+buckets.length+' buckets</p>';
 }
+
+
+async function loadMonitoring(){
+  try{
+    const [history,rules,events]=await Promise.all([
+      api('/api/monitoring/history?limit=120'),
+      api('/api/monitoring/alerts'),
+      api('/api/monitoring/events?limit=20')
+    ]);
+    state.monitoringHistory=history;
+    renderMonitoringChart();
+    renderAlertRules(rules);
+    renderAlertEvents(events);
+  }catch(error){
+    $('monitoringChart').innerHTML='<span class="muted">Monitoring data unavailable: '+escapeHtml(error.message)+'</span>';
+    $('alertRulesList').innerHTML='<span class="muted">Could not load alert rules.</span>';
+    $('alertEventsList').innerHTML='<span class="muted">Could not load alert events.</span>';
+  }
+}
+function renderMonitoringChart(){
+  const root=$('monitoringChart'),metric=$('monitorMetric').value;
+  const points=state.monitoringHistory.map(item=>({time:item.collected_at,value:item.metrics?.[metric]})).filter(item=>Number.isFinite(Number(item.value)));
+  if(points.length<2){root.innerHTML='<span class="muted">Not enough history yet. Start the collector with <code>python -m app.monitoring_worker</code> and wait for more snapshots.</span>';return}
+  const width=900,height=220,pad=34;
+  const values=points.map(item=>Number(item.value)),min=Math.min(...values),max=Math.max(...values),range=max-min||1;
+  const coords=values.map((value,index)=>({x:pad+index*(width-pad*2)/(values.length-1),y:height-pad-(value-min)/range*(height-pad*2)}));
+  const polyline=coords.map(point=>point.x+','+point.y).join(' ');
+  const latest=points[points.length-1];
+  root.innerHTML='<div class="monitoring-chart-meta"><span>'+points.length+' snapshots</span><strong>'+Number(latest.value).toLocaleString(undefined,{maximumFractionDigits:2})+'</strong><small>Latest · '+new Date(latest.time).toLocaleString()+'</small></div><svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Historical '+escapeHtml(metric)+' line chart"><line x1="'+pad+'" y1="'+(height-pad)+'" x2="'+(width-pad)+'" y2="'+(height-pad)+'" stroke="#e5eae3"/><line x1="'+pad+'" y1="'+pad+'" x2="'+pad+'" y2="'+(height-pad)+'" stroke="#e5eae3"/><polyline points="'+polyline+'" fill="none" stroke="#655bdc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+coords.map((point,index)=>'<circle cx="'+point.x+'" cy="'+point.y+'" r="3.5" fill="#655bdc"><title>'+new Date(points[index].time).toLocaleString()+': '+points[index].value+'</title></circle>').join('')+'</svg><div class="monitoring-chart-range"><span>'+new Date(points[0].time).toLocaleString()+'</span><span>'+new Date(latest.time).toLocaleString()+'</span></div>';
+}
+$('monitorMetric').onchange=renderMonitoringChart;
+function renderAlertRules(rules){
+  $('alertRulesList').innerHTML=rules.length?rules.map(rule=>'<div class="alert-rule-item"><div><strong>'+escapeHtml(rule.name)+'</strong><small>'+escapeHtml(rule.metric)+' '+escapeHtml(rule.operator)+' '+Number(rule.threshold).toLocaleString()+'</small></div><span class="alert-state '+(rule.is_firing?'firing':'')+'">'+(rule.is_firing?'FIRING':'ARMED')+'</span><button type="button" class="text-button" data-delete-alert="'+rule.id+'" aria-label="Delete alert rule">Remove</button></div>').join(''):'<span class="muted">No alert rules configured for this connection.</span>';
+  document.querySelectorAll('[data-delete-alert]').forEach(button=>button.onclick=async()=>{
+    if(!confirm('Delete this alert rule and its event history?'))return;
+    try{await api('/api/monitoring/alerts/'+button.dataset.deleteAlert,{method:'DELETE'});await loadMonitoring();toast('Alert rule removed')}catch(error){toast(error.message)}
+  });
+}
+function renderAlertEvents(events){
+  $('alertEventsList').innerHTML=events.length?events.map(event=>'<div class="alert-event-item"><strong>'+escapeHtml(event.rule_name||event.message)+'</strong><span>'+escapeHtml(event.metric)+' · '+Number(event.observed_value).toLocaleString()+'</span><small>'+new Date(event.fired_at).toLocaleString()+'</small></div>').join(''):'<span class="muted">No alert events recorded.</span>';
+}
+$('alertRuleForm').onsubmit=async event=>{
+  event.preventDefault();
+  const payload={name:$('alertRuleName').value.trim(),metric:$('alertRuleMetric').value,operator:$('alertRuleOperator').value,threshold:Number($('alertRuleThreshold').value)};
+  try{
+    await api('/api/monitoring/alerts',{method:'POST',body:JSON.stringify(payload)});
+    $('alertRuleForm').reset();await loadMonitoring();toast('Alert rule added');
+  }catch(error){toast(error.message)}
+};
+$('removeConnectionButton').onclick=async()=>{
+  const id=state.activeConnection,profile=state.connections.find(item=>item.id===id);
+  if(!id||!confirm('Remove saved connection "'+(profile?.name||id)+'"? This deletes its stored credentials and local monitoring history remains on disk.'))return;
+  try{
+    await api('/api/connections/'+id,{method:'DELETE'});
+    state.activeConnection='';localStorage.removeItem('elasticLensActiveConnection');
+    await loadConnections();showDashboard();await loadOverview();toast('Connection removed');
+  }catch(error){toast(error.message)}
+};
