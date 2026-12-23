@@ -176,7 +176,8 @@ def cluster_overview() -> dict[str, Any]:
     try:
         es = get_es_client()
         health = es.cluster.health()
-        rows = list(getattr(es.cat.indices(index="*,-.*", format="json", h="index,docs.count,store.size,health,status"), "body", es.cat.indices(index="*,-.*", format="json", h="index,docs.count,store.size,health,status")))
+        response = es.cat.indices(index="*,-.*", format="json", h="index,docs.count,store.size,health,status")
+        rows = list(getattr(response, "body", response))
         rows.sort(key=lambda row: row.get("index", "").lower())
         indices = []
         total_docs = 0
