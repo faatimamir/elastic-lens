@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import sqlite3
 import uuid
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
