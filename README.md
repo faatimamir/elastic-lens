@@ -133,6 +133,15 @@ FastAPI exposes interactive documentation automatically:
 | POST   | `/api/indices/{index}/documents`               | Create a document                |
 | PUT    | `/api/indices/{index}/documents/{document_id}` | Replace a document's `_source` |
 | DELETE | `/api/indices/{index}/documents/{document_id}` | Delete a document                |
+| POST   | `/api/indices/{index}/bulk-documents/delete`   | Bulk-delete selected documents   |
+| POST   | `/api/indices/{index}/export-documents`        | Export selected JSON or CSV      |
+| POST   | `/api/indices/{index}/aggregations`            | Run mapping-aware aggregations   |
+| GET/POST | `/api/connections`                           | List or save cluster profiles    |
+| POST   | `/api/connections/{id}/test`                  | Test a saved cluster profile     |
+| DELETE | `/api/connections/{id}`                       | Remove a saved profile           |
+| GET    | `/api/monitoring/history`                     | Read cluster metric history      |
+| GET/POST | `/api/monitoring/alerts`                     | List or create alert rules       |
+| GET    | `/api/monitoring/events`                      | Read alert events                |
 
 ## Tests
 
