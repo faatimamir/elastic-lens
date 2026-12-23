@@ -253,11 +253,14 @@ def list_alert_rules(connection_id: str | None = None) -> list[dict[str, Any]]:
     return [_rule_dict(row) for row in rows]
 
 
-def delete_alert_rule(rule_id: int) -> bool:
+def delete_alert_rule(rule_id: int, connection_id: str | None = None) -> bool:
     initialize_monitoring_store()
     with _connect() as db:
         db.execute("PRAGMA foreign_keys=ON")
-        cursor = db.execute("DELETE FROM alert_rules WHERE id = ?", (rule_id,))
+        cursor = db.execute(
+            "DELETE FROM alert_rules WHERE id = ? AND connection_id IS ?",
+            (rule_id, connection_id),
+        )
     return cursor.rowcount > 0
 
 
