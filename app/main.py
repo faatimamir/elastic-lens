@@ -423,14 +423,10 @@ def list_documents(
             direction = sort_order.lower()
             if direction not in {"asc", "desc"}:
                 direction = "asc"
-            search_options["sort"] = [
-                {
-                    field_info["exact_field"]: {
-                        "order": direction,
-                        "missing": "_last",
-                    }
-                }
-            ]
+            sort_options: dict[str, Any] = {"order": direction, "missing": "_last"}
+            if field_info.get("nested_path"):
+                sort_options["nested"] = {"path": field_info["nested_path"]}
+            search_options["sort"] = [{field_info["exact_field"]: sort_options}]
 
         result = get_es_client().search(**search_options)
         hits = [
