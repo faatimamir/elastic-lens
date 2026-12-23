@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import monitoring
+from app.elasticsearch import current_connection_id
 
 router = APIRouter(prefix="/api/monitoring", tags=["monitoring"])
 
@@ -21,7 +22,7 @@ class AlertRulePayload(BaseModel):
 
 @router.get("/history")
 def monitoring_history(limit: int = Query(500, ge=1, le=2000)) -> list[dict[str, Any]]:
-    return monitoring.list_snapshots(limit)
+    return monitoring.list_snapshots(limit, current_connection_id())
 
 
 @router.post("/collect")
@@ -30,7 +31,7 @@ def collect_monitoring_snapshot() -> dict[str, Any]:
     from app.main import cluster_overview
 
     try:
-        return monitoring.record_snapshot(cluster_overview())
+        return monitoring.record_snapshot(cluster_overview(), connection_id=current_connection_id())
     except Exception as error:
         if isinstance(error, HTTPException):
             raise error
@@ -39,7 +40,7 @@ def collect_monitoring_snapshot() -> dict[str, Any]:
 
 @router.get("/alerts")
 def alert_rules() -> list[dict[str, Any]]:
-    return monitoring.list_alert_rules()
+    return monitoring.list_alert_rules(current_connection_id())
 
 
 @router.post("/alerts", status_code=201)
@@ -50,6 +51,7 @@ def add_alert_rule(payload: AlertRulePayload) -> dict[str, Any]:
             payload.metric,
             payload.operator,
             payload.threshold,
+            current_connection_id(),
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
@@ -64,4 +66,4 @@ def remove_alert_rule(rule_id: int) -> dict[str, Any]:
 
 @router.get("/events")
 def alert_events(limit: int = Query(100, ge=1, le=1000)) -> list[dict[str, Any]]:
-    return monitoring.list_alert_events(limit)
+    return monitoring.list_alert_events(limit, current_connection_id())
