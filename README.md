@@ -32,8 +32,8 @@ The existing interface is kept intact; the Flask server has been replaced with F
 ### 1. Clone and enter the project
 
 ```bash
-git clone https://github.com/faatimamir/elasticsearch_visualizer.git
-cd elasticsearch_visualizer
+git clone https://github.com/faatimamir/elastic-lens.git
+cd elastic-lens
 ```
 
 ### 2. Create a virtual environment
@@ -92,16 +92,16 @@ FastAPI exposes interactive documentation automatically:
 
 ## Main API routes
 
-| Method | Endpoint | Purpose |
-|:--|:--|:--|
-| GET | `/api/health` | Check Elasticsearch connectivity |
-| GET | `/api/indices` | List available indices |
-| GET | `/api/indices/{index}/fields` | Get flattened field mappings |
-| GET | `/api/indices/{index}/field-values` | Suggest values for a field |
-| GET | `/api/indices/{index}/documents` | Search and paginate documents |
-| POST | `/api/indices/{index}/documents` | Create a document |
-| PUT | `/api/indices/{index}/documents/{document_id}` | Replace a document's `_source` |
-| DELETE | `/api/indices/{index}/documents/{document_id}` | Delete a document |
+| Method | Endpoint                                         | Purpose                          |
+| :----- | :----------------------------------------------- | :------------------------------- |
+| GET    | `/api/health`                                  | Check Elasticsearch connectivity |
+| GET    | `/api/indices`                                 | List available indices           |
+| GET    | `/api/indices/{index}/fields`                  | Get flattened field mappings     |
+| GET    | `/api/indices/{index}/field-values`            | Suggest values for a field       |
+| GET    | `/api/indices/{index}/documents`               | Search and paginate documents    |
+| POST   | `/api/indices/{index}/documents`               | Create a document                |
+| PUT    | `/api/indices/{index}/documents/{document_id}` | Replace a document's `_source` |
+| DELETE | `/api/indices/{index}/documents/{document_id}` | Delete a document                |
 
 ## Tests
 
