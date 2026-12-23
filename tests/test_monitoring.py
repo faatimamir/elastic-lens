@@ -104,3 +104,15 @@ def test_alert_rule_cannot_be_deleted_from_another_connection(isolated_store):
 
     assert monitoring.delete_alert_rule(rule["id"], "staging") is False
     assert monitoring.delete_alert_rule(rule["id"], "production") is True
+
+
+def test_percentage_alert_threshold_must_be_between_zero_and_one_hundred(isolated_store):
+    with pytest.raises(ValueError, match="between 0 and 100"):
+        monitoring.create_alert_rule(
+            "Invalid disk threshold", "storage_used_percent", "gte", 120
+        )
+
+    with pytest.raises(ValueError, match="non-negative"):
+        monitoring.create_alert_rule(
+            "Invalid shard threshold", "unassigned_shards", "gt", -1
+        )
