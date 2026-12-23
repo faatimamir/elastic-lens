@@ -17,7 +17,7 @@ async function loadOverview(){
     $('dashboardTable').innerHTML='<div class="welcome"><h2>Could not connect to Elasticsearch</h2><p>Check your connection settings and refresh.</p></div>';
   }
 }
-function renderIndices(){
+function showDashboard(){state.index=null;$('explorerView').classList.add('hidden');$('dashboardView').classList.remove('hidden');$('pageEyebrow').textContent='CLUSTER OVERVIEW';$('pageTitle').textContent='Dashboard';$('pageSubtitle').textContent='Your Elasticsearch data at a glance.';renderIndices()}\nfunction renderIndices(){
   $('indexCount').textContent=state.indices.length;
   const term=$('indexFilter').value.trim().toLowerCase();
   const rows=state.indices.filter(x=>x.name.toLowerCase().includes(term));
@@ -120,7 +120,7 @@ function openViewer(doc){state.viewing=doc;$('viewTitle').textContent=`Document 
 function openEditor(doc=null){state.editingId=doc?doc._id:null;$('dialogMode').textContent=doc?'EDIT DOCUMENT':'NEW DOCUMENT';$('dialogTitle').textContent=doc?'Edit document':'Add a document';$('documentId').value=doc?doc._id:'';$('documentId').disabled=!!doc;$('documentJson').value=JSON.stringify(doc?doc._source:{},null,2);$('editorError').textContent='';$('editorDialog').showModal()}
 async function saveDocument(event){event.preventDefault();let document;try{document=JSON.parse($('documentJson').value);if(!document||Array.isArray(document)||typeof document!=='object')throw new Error('Enter a JSON object.')}catch(e){$('editorError').textContent=`Invalid JSON: ${e.message}`;return}try{const editing=state.editingId!==null;const url=editing?`/api/indices/${encodeURIComponent(state.index)}/documents/${encodeURIComponent(state.editingId)}`:`/api/indices/${encodeURIComponent(state.index)}/documents`;await api(url,{method:editing?'PUT':'POST',body:JSON.stringify({id:$('documentId').value,document})});$('editorDialog').close();toast(editing?'Document updated':'Document added');await loadOverview();await loadDocuments()}catch(e){$('editorError').textContent=e.message}}
 async function removeDocument(doc){if(!confirm(`Delete document "${doc._id}"? This cannot be undone.`))return;try{await api(`/api/indices/${encodeURIComponent(state.index)}/documents/${encodeURIComponent(doc._id)}`,{method:'DELETE'});toast('Document deleted');await loadOverview();await loadDocuments()}catch(e){toast(e.message)}}
-$('indexFilter').oninput=renderIndices;
+$('indexFilter').oninput=renderIndices;$('homeButton').onclick=showDashboard;$('homeButton').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showDashboard()}};
 $('refreshButton').onclick=async()=>{await loadOverview();if(state.index)await loadDocuments();toast('Cluster data refreshed')};
 $('searchButton').onclick=()=>{state.page=1;loadDocuments()};
 $('searchInput').onkeydown=e=>{if(e.key==='Enter')$('searchButton').click()};
