@@ -199,3 +199,85 @@ def test_delete_index_endpoint_rejects_system_indices():
 
     assert response.status_code == 400
     assert "error" in response.json()
+
+
+
+def test_overview_includes_shard_and_index_performance_metrics(monkeypatch):
+    class FakeResponse:
+        def __init__(self, body):
+            self.body = body
+
+    class FakeCluster:
+        def health(self):
+            return {
+                "cluster_name": "metrics-cluster",
+                "status": "yellow",
+                "number_of_nodes": 2,
+                "number_of_data_nodes": 2,
+                "active_shards": 3,
+                "active_primary_shards": 2,
+                "unassigned_shards": 1,
+            }
+
+        def stats(self):
+            return {
+                "nodes": {
+                    "fs": {"total": {"total_in_bytes": 1000, "available_in_bytes": 400}},
+                    "jvm": {"mem": {"heap_used_in_bytes": 300, "heap_max_in_bytes": 600}},
+                }
+            }
+
+    class FakeIndices:
+        def stats(self, **kwargs):
+            return {
+                "_all": {"total": {"store": {"size_in_bytes": 600}}},
+                "indices": {
+                    "events": {
+                        "total": {
+                            "indexing": {"index_total": 50, "index_time_in_millis": 125},
+                            "search": {"query_total": 20, "query_time_in_millis": 80},
+                        }
+                    }
+                },
+            }
+
+        def get_mapping(self, **kwargs):
+            return {"events": {"mappings": {"properties": {}}}}
+
+    class FakeCat:
+        @staticmethod
+        def indices(**kwargs):
+            return FakeResponse([{
+                "index": "events",
+                "docs.count": "25",
+                "store.size": "600b",
+                "health": "yellow",
+                "status": "open",
+            }])
+
+        @staticmethod
+        def shards(**kwargs):
+            return FakeResponse([
+                {"index": "events", "prirep": "p", "state": "STARTED"},
+                {"index": "events", "prirep": "r", "state": "UNASSIGNED"},
+            ])
+
+    class FakeElasticsearch:
+        cluster = FakeCluster()
+        indices = FakeIndices()
+        cat = FakeCat()
+
+    monkeypatch.setattr(main, "get_es_client", lambda: FakeElasticsearch())
+
+    with TestClient(main.app) as client:
+        response = client.get("/api/overview")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["shard_counts"]["active"] == 1
+    assert data["shard_counts"]["unassigned"] == 1
+    assert data["storage_available_bytes"] == 400
+    assert data["heap_used_bytes"] == 300
+    assert data["indices"][0]["indexing_total"] == 50
+    assert data["indices"][0]["search_total"] == 20
+    assert data["indices"][0]["avg_query_ms"] == 4.0
