@@ -1645,3 +1645,24 @@ dialog textarea,#viewJson { background: #17211d; color: #e2eae4; }
 .connection-test:hover{background:#eaf4ed;box-shadow:none}
 .connection-test:disabled{opacity:.6;cursor:wait}
 
+
+/* Dashboard visual layer */
+.stat { padding-top:16px; }
+.stat-top { display:flex; align-items:center; gap:9px; }
+.stat-icon,.activity-heading-icon { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; color:#6258df; background:#f0efff; flex:0 0 auto; }
+.stat-icon svg,.activity-heading-icon svg { width:16px; height:16px; display:block; }
+.stat-top small { letter-spacing:.09em; }
+.stat strong { margin-top:11px; }
+.shard-visual { display:grid; grid-template-columns:minmax(130px,.9fr) minmax(140px,1.1fr); align-items:center; gap:18px; min-height:170px; }
+.shard-donut { width:150px; height:150px; position:relative; margin:auto; }
+.shard-donut svg { width:100%; height:100%; transform:rotate(-90deg); overflow:visible; }
+.shard-donut-label { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
+.shard-donut-label strong { color:#25332b; font-size:25px; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+.shard-donut-label small { color:#929d95; font-size:9px; margin-top:2px; }
+.shard-legend { display:grid; gap:11px; }
+.shard-legend-row { display:flex; align-items:center; gap:8px; color:#68766d; font-size:10px; }
+.shard-legend-row strong { margin-left:auto; color:#29382f; font-size:12px; font-variant-numeric:tabular-nums; }
+.activity-column h3 { display:flex; align-items:center; gap:7px; }
+.activity-heading-icon { width:25px; height:25px; border-radius:7px; }
+@media(max-width:760px) { .shard-visual { grid-template-columns:1fr; gap:12px; } .shard-donut { width:132px;height:132px; } .shard-legend { grid-template-columns:1fr 1fr; } }
+@media(max-width:520px) { .shard-legend { grid-template-columns:1fr; } }
