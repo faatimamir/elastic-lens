@@ -41,7 +41,7 @@ function renderDashboard(){
   $('indexTableCount').textContent=`${d.indices_count||0} indices`;
   if(!state.indices.length){$('dashboardTable').innerHTML='<div class="welcome"><h2>No indices found</h2><p>When your Elasticsearch cluster has indices, they will appear here.</p></div>';return}
   $('dashboardTable').innerHTML=`<table><thead><tr><th>Index name</th><th>Documents</th><th>Storage</th><th>Health</th><th>Status</th><th></th></tr></thead><tbody>${state.indices.map(x=>`<tr class="index-row" data-open-index="${escapeHtml(x.name)}"><td class="index-name-cell">${escapeHtml(x.name)}</td><td>${Number(x.documents||0).toLocaleString()}</td><td>${escapeHtml(x.size||'—')}</td><td><span class="health-dot ${healthClass(x.health)}"></span>${escapeHtml(x.health||'unknown')}</td><td>${escapeHtml(x.status||'—')}</td><td><button class="open-index secondary" data-open-index="${escapeHtml(x.name)}">Open index →</button></td></tr>`).join('')}</tbody></table>`;
-  document.querySelectorAll('[data-open-index]').forEach(el=>el.onclick=()=>selectIndex(el.dataset.openIndex));
+  document.querySelectorAll('[data-open-index]').forEach(el=>el.onclick=e=>{e.stopPropagation();selectIndex(el.dataset.openIndex)});
 }
 async function selectIndex(index){
   state.index=index;state.page=1;state.filters=[];renderIndices();
