@@ -89,3 +89,12 @@ def test_history_and_alerts_are_isolated_per_connection(isolated_store):
     assert len(monitoring.list_snapshots(connection_id="cluster-b")) == 1
     assert len(monitoring.list_alert_events(connection_id="cluster-a")) == 1
     assert len(monitoring.list_alert_events(connection_id="cluster-b")) == 1
+
+
+def test_alert_rule_cannot_be_deleted_from_another_connection(isolated_store):
+    rule = monitoring.create_alert_rule(
+        "Production heap", "heap_used_percent", "gte", 90, "production"
+    )
+
+    assert monitoring.delete_alert_rule(rule["id"], "staging") is False
+    assert monitoring.delete_alert_rule(rule["id"], "production") is True
