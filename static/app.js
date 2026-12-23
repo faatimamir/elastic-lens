@@ -66,15 +66,27 @@ function resourceCard(label,used,total,unit='bytes'){
   const pct=Math.max(0,Math.min(100,Number(used)/Number(total)*100));
   return `<div class="resource-item"><div><span>${label}</span><strong>${bytes(used)} / ${bytes(total)}</strong></div><div class="resource-track"><span style="width:${pct}%"></span></div><small>${pct.toFixed(1)}% used</small></div>`;
 }
+function dashboardIcon(name){
+  const paths={
+    grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+    database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    upload:'<path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 17v3h16v-3"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'
+  };
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||paths.grid)+'</g></svg>';
+}
 function renderDashboard(){
   const d=state.overview;if(!d)return;
   $('pageEyebrow').textContent='CLUSTER OVERVIEW';$('pageTitle').textContent='Dashboard';$('pageSubtitle').textContent='Monitor cluster health, resources, shard allocation, and index performance.';
-  $('dashboardStats').innerHTML=[
-    ['Indices',Number(d.indices_count||0).toLocaleString(),'Visible non-system indices'],
-    ['Documents',Number(d.documents_count||0).toLocaleString(),'Across visible indices'],
-    ['Storage',bytes(d.store_bytes),'Index store, including replicas'],
-    ['Cluster health',(d.status||'unknown').toUpperCase(),`${d.number_of_nodes||0} nodes · ${d.number_of_data_nodes||0} data nodes`,healthClass(d.status)]
-  ].map(([label,value,note,tone])=>`<div class="stat"><small>${label}</small><strong class="${tone||''}">${escapeHtml(value)}</strong><span>${escapeHtml(note)}</span></div>`).join('');
+  const statCards=[
+    ['grid','Indices',Number(d.indices_count||0).toLocaleString(),'Visible non-system indices',''],
+    ['file','Documents',Number(d.documents_count||0).toLocaleString(),'Across visible indices',''],
+    ['database','Storage',bytes(d.store_bytes),'Index store, including replicas',''],
+    ['activity','Cluster health',(d.status||'unknown').toUpperCase(),(d.number_of_nodes||0)+' nodes · '+(d.number_of_data_nodes||0)+' data nodes',healthClass(d.status)]
+  ];
+  $('dashboardStats').innerHTML=statCards.map(([icon,label,value,note,tone])=>'<div class="stat"><div class="stat-top"><span class="stat-icon">'+dashboardIcon(icon)+'</span><small>'+label+'</small></div><strong class="'+tone+'">'+escapeHtml(value)+'</strong><span>'+escapeHtml(note)+'</span></div>').join('');
   $('clusterHealthBadge').className=`health-badge ${healthClass(d.status)}`;$('clusterHealthBadge').textContent=(d.status||'unknown').toUpperCase();
   $('clusterDetails').innerHTML=[
     ['Cluster',d.cluster_name||'—'],['Nodes',metricValue(d.number_of_nodes)],['Data nodes',metricValue(d.number_of_data_nodes)],['Active shards',metricValue(d.active_shards)],['Primary shards',metricValue(d.active_primary_shards)],['Unassigned shards',metricValue(d.unassigned_shards)],['Relocating',metricValue(d.relocating_shards)],['Initializing',metricValue(d.initializing_shards)]
@@ -83,17 +95,22 @@ function renderDashboard(){
     resourceCard('Elasticsearch storage',d.storage_total_bytes===null||d.storage_total_bytes===undefined||d.storage_available_bytes===null||d.storage_available_bytes===undefined?null:d.storage_total_bytes-d.storage_available_bytes,d.storage_total_bytes)+
     resourceCard('JVM heap',d.heap_used_bytes,d.heap_max_bytes);
   const shards=d.shard_counts||{};
-  $('shardMetrics').innerHTML=[
-    ['Active',d.active_shards??shards.active??0,'active'],
-    ['Relocating',d.relocating_shards??shards.relocating??0,'relocating'],
-    ['Initializing',d.initializing_shards??shards.initializing??0,'initializing'],
-    ['Unassigned',d.unassigned_shards??shards.unassigned??0,'unassigned']
-  ].map(([label,value,tone])=>`<div class="shard-item"><span class="shard-dot ${tone}"></span><span>${label}</span><strong>${metricValue(value)}</strong></div>`).join('');
+  const shardRows=[
+    ['Active',Number(d.active_shards??shards.active??0),'active','#20a477'],
+    ['Relocating',Number(d.relocating_shards??shards.relocating??0),'relocating','#7168df'],
+    ['Initializing',Number(d.initializing_shards??shards.initializing??0),'initializing','#d6a34a'],
+    ['Unassigned',Number(d.unassigned_shards??shards.unassigned??0),'unassigned','#d35a66']
+  ];
+  const shardTotal=shardRows.reduce((sum,row)=>sum+Math.max(0,row[1]),0);
+  const radius=37,circumference=2*Math.PI*radius;let offset=0;
+  const segments=shardRows.map(row=>{const length=shardTotal?Math.max(0,row[1])/shardTotal*circumference:0;const segment='<circle cx="50" cy="50" r="'+radius+'" fill="none" stroke="'+row[3]+'" stroke-width="10" stroke-dasharray="'+length+' '+(circumference-length)+'" stroke-dashoffset="-'+offset+'" />';offset+=length;return segment;}).join('');
+  const donut=segments||'<circle cx="50" cy="50" r="37" fill="none" stroke="#e9eee7" stroke-width="10" />';
+  $('shardMetrics').innerHTML='<div class="shard-visual"><div class="shard-donut"><svg viewBox="0 0 100 100" role="img" aria-label="Shard allocation: '+shardTotal+' total shards">'+donut+'</svg><div class="shard-donut-label"><strong>'+metricValue(shardTotal)+'</strong><small>Total shards</small></div></div><div class="shard-legend">'+shardRows.map(row=>'<div class="shard-legend-row"><span class="shard-dot '+row[2]+'"></span><span>'+row[0]+'</span><strong>'+metricValue(row[1])+'</strong></div>').join('')+'</div></div>';
   const activity=[...(state.indices||[])].sort((a,b)=>(b.indexing_total||0)-(a.indexing_total||0)).slice(0,5);
   const searches=[...(state.indices||[])].sort((a,b)=>(b.search_total||0)-(a.search_total||0)).slice(0,5);
   const maxIndex=Math.max(1,...activity.map(x=>x.indexing_total||0));
   const maxSearch=Math.max(1,...searches.map(x=>x.search_total||0));
-  $('activityMetrics').innerHTML=`<div class="activity-column"><h3>Indexing operations</h3>${activity.length?activity.map(x=>metricBar(x.name,x.indexing_total||0,maxIndex)).join(''):'<p class="muted">No index activity counters available.</p>'}</div><div class="activity-column"><h3>Search operations</h3>${searches.length?searches.map(x=>metricBar(x.name,x.search_total||0,maxSearch)).join(''):'<p class="muted">No search counters available.</p>'}</div>`;
+  $('activityMetrics').innerHTML=`<div class="activity-column"><h3><span class="activity-heading-icon">${dashboardIcon('upload')}</span>Indexing operations</h3>${activity.length?activity.map(x=>metricBar(x.name,x.indexing_total||0,maxIndex)).join(''):'<p class="muted">No index activity counters available.</p>'}</div><div class="activity-column"><h3><span class="activity-heading-icon"${dashboardIcon('search')}</span>Search operations</h3>${searches.length?searches.map(x=>metricBar(x.name,x.search_total||0,maxSearch)).join(''):'<p class="muted">No search counters available.</p>'}</div>`;
   $('indexTableCount').textContent=`${d.indices_count||0} indices`;
   if(!state.indices.length){$('dashboardTable').innerHTML='<div class="welcome"><h2>No indices found</h2><p>Create or connect an index to start exploring data.</p></div>';return}
   $('dashboardTable').innerHTML=`<table class="management-table"><thead><tr><th>Index</th><th>Documents</th><th>Storage</th><th>Shards</th><th>Indexing ops</th><th>Search ops</th><th>Avg query</th><th>Health</th><th>Actions</th></tr></thead><tbody>${state.indices.map(x=>`<tr><td class="index-name-cell">${escapeHtml(x.name)}${x.has_vector===true?'<span class="table-vector">Vector</span>':''}</td><td>${Number(x.documents||0).toLocaleString()}</td><td>${escapeHtml(x.size||'—')}</td><td>${x.shards===null||x.shards===undefined?'—':metricValue(x.shards)} <small class="table-subvalue">${x.primary_shards===null||x.primary_shards===undefined?'':`(${x.primary_shards} primary)`}</small></td><td>${metricValue(x.indexing_total)}</td><td>${metricValue(x.search_total)}</td><td>${x.avg_query_ms===null||x.avg_query_ms===undefined?'—':`${x.avg_query_ms} ms`}</td><td><span class="health-dot ${healthClass(x.health)}"></span>${escapeHtml(x.health||'unknown')}</td><td><div class="management-actions"><button class="secondary" data-open-index="${escapeHtml(x.name)}">Explore</button><button class="danger-quiet" data-delete-dashboard="${escapeHtml(x.name)}" aria-label="Delete ${escapeHtml(x.name)}">Delete</button></div></td></tr>`).join('')}</tbody></table>`;
