@@ -5,7 +5,14 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from elasticsearch.exceptions import BadRequestError, ElasticsearchException, NotFoundError
+from elasticsearch.exceptions import (
+    ApiError,
+    AuthenticationException,
+    AuthorizationException,
+    BadRequestError,
+    NotFoundError,
+    TransportError,
+)
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -83,7 +90,11 @@ def to_http_exception(error: Exception) -> HTTPException:
         return HTTPException(status_code=404, detail="Document or resource not found")
     if isinstance(error, BadRequestError):
         return HTTPException(status_code=400, detail=str(error))
-    if isinstance(error, ElasticsearchException):
+    if isinstance(error, AuthenticationException):
+        return HTTPException(status_code=401, detail="Elasticsearch authentication failed")
+    if isinstance(error, AuthorizationException):
+        return HTTPException(status_code=403, detail="Elasticsearch access was denied")
+    if isinstance(error, (ApiError, TransportError)):
         logger.warning("Elasticsearch request failed: %s", error)
         return HTTPException(
             status_code=503,
