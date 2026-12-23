@@ -17,6 +17,9 @@ The existing interface is kept intact; the Flask server has been replaced with F
 - Sort results by supported fields and paginate through documents.
 - Filter compatible legal indexes by Act title and section number.
 - View, create, replace, and delete documents as JSON.
+- Select and bulk-delete documents; export selected documents as JSON or CSV.
+- Build terms, date histogram, numeric stats, and cardinality aggregations from mapped fields.
+- Save multiple Elasticsearch connections with server-side encrypted credentials.
 - Inspect the API through Swagger UI and ReDoc.
 
 ## Stack
@@ -86,6 +89,28 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 Open the UI at [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
+## Multiple cluster connections
+
+Each Elastic Lens installation can save multiple Elasticsearch connection profiles. Select the active cluster from the sidebar. The default `.env` connection remains available for existing installations.
+
+Authenticated profiles are encrypted in the local SQLite database. Before saving API-key or username/password profiles, generate and set a persistent encryption key:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Copy the generated value into `ELASTIC_LENS_ENCRYPTION_KEY` in your private `.env` file. Back up this key securely with the SQLite database. If the key is lost or changed, saved credentials cannot be decrypted. Connection secrets are never returned by the profile API or stored in browser local storage.
+
+The browser sends the selected profile ID with API requests; each request resolves its own Elasticsearch client. 
+
+## Document operations
+
+Select documents in the explorer to bulk-delete them or export the selected documents as JSON or CSV. Bulk actions are limited to 500 document IDs per request. Deletion is permanent and requires confirmation in the UI.
+
+## Aggregations
+
+The index explorer includes a mapping-aware aggregation builder for terms distributions, date histograms, numeric statistics, and cardinality estimates. Aggregations accept mapped fields and optional text search; arbitrary Elasticsearch DSL and scripts are not accepted. Nested-field aggregations are not supported yet.
+
 ## API documentation
 
 FastAPI exposes interactive documentation automatically:
@@ -106,6 +131,12 @@ FastAPI exposes interactive documentation automatically:
 | POST   | `/api/indices/{index}/documents`               | Create a document                |
 | PUT    | `/api/indices/{index}/documents/{document_id}` | Replace a document's `_source` |
 | DELETE | `/api/indices/{index}/documents/{document_id}` | Delete a document                |
+| POST   | `/api/indices/{index}/bulk-documents/delete`   | Bulk-delete selected documents   |
+| POST   | `/api/indices/{index}/export-documents`        | Export selected JSON or CSV      |
+| POST   | `/api/indices/{index}/aggregations`            | Run mapping-aware aggregations   |
+| GET/POST | `/api/connections`                           | List or save cluster profiles    |
+| POST   | `/api/connections/{id}/test`                  | Test a saved cluster profile     |
+| DELETE | `/api/connections/{id}`                       | Remove a saved profile           |
 
 ## Tests
 
@@ -121,4 +152,5 @@ pytest
 - Editing replaces the selected document's complete `_source`; it is not a partial update.
 - Deleting a document is permanent.
 - System indices (names beginning with `.` or `_`) are not accessible through the API.
-- This tool has no user authentication or role-based access control. Keep it bound to localhost or place it behind an authenticated, trusted network boundary. Do not expose the document-management endpoints directly to the public internet.
+- This tool has no built-in user authentication or role-based access control. Saved connection profiles are shared by anyone who can reach the application. Keep it bound to localhost or place it behind an authenticated, trusted network boundary; do not expose the application directly to the public internet.
+- Keep `ELASTIC_LENS_ENCRYPTION_KEY` private, back it up, and do not commit `.env` or the SQLite database.

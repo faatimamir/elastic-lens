@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.elasticsearch import close_es_client, get_es_client
+from app.elasticsearch import close_es_client, get_es_client, reset_current_connection, set_current_connection
 from app.index_utils import TEXT_TYPES, get_index_fields, source_value, validate_index
 
 logger = logging.getLogger(__name__)
@@ -237,6 +237,7 @@ def cluster_overview() -> dict[str, Any]:
         total_docs = 0
         total_indexing = 0
         total_searches = 0
+        total_query_time_ms = 0
         for row in rows:
             docs = int(row.get("docs.count") or 0)
             total_docs += docs
@@ -249,6 +250,7 @@ def cluster_overview() -> dict[str, Any]:
             query_time = search.get("query_time_in_millis", 0)
             total_indexing += indexing
             total_searches += query_total
+            total_query_time_ms += query_time
             try:
                 mapping_response = es.indices.get_mapping(index=index_name)
                 index_mapping = mapping_response.get(index_name)
@@ -295,6 +297,7 @@ def cluster_overview() -> dict[str, Any]:
             "heap_max_bytes": heap.get("heap_max_in_bytes"),
             "indexing_total": total_indexing,
             "search_total": total_searches,
+            "avg_query_ms": round(total_query_time_ms / total_searches, 2) if total_searches else None,
             "indices": indices,
         }
     except Exception as error:
@@ -601,3 +604,26 @@ def delete_document(index: str, document_id: str) -> dict[str, Any]:
         return {"_id": result["_id"], "result": result["result"]}
     except Exception as error:
         raise to_http_exception(error) from error
+
+
+
+@app.middleware("http")
+async def select_cluster_connection(request: Request, call_next):
+    """Select a saved Elasticsearch connection for this request only."""
+    connection_id = request.headers.get("x-elastic-lens-connection") or None
+    token = set_current_connection(connection_id)
+    try:
+        return await call_next(request)
+    finally:
+        reset_current_connection(token)
+
+
+from app.connections_api import router as connections_router
+
+app.include_router(connections_router)
+
+from app.aggregation_api import router as aggregation_router
+from app.document_api import router as document_router
+
+app.include_router(aggregation_router)
+app.include_router(document_router)

@@ -281,3 +281,4 @@ def test_overview_includes_shard_and_index_performance_metrics(monkeypatch):
     assert data["indices"][0]["indexing_total"] == 50
     assert data["indices"][0]["search_total"] == 20
     assert data["indices"][0]["avg_query_ms"] == 4.0
+    assert data["avg_query_ms"] == 4.0

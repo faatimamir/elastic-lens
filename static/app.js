@@ -1,7 +1,7 @@
-const state={indices:[],overview:null,index:null,fields:[],documents:[],page:1,size:20,total:0,filters:[],sortField:"",sortOrder:"",columnWidths:{},editingId:null,viewing:null};
+const state={indices:[],overview:null,index:null,fields:[],documents:[],page:1,size:20,total:0,filters:[],sortField:"",sortOrder:"",columnWidths:{},editingId:null,viewing:null,selectedIds:[],connections:[],activeConnection:localStorage.getItem('elasticLensActiveConnection')||''};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-async function api(url,options={}){const response=await fetch(url,{headers:{'Content-Type':'application/json'},...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);return data}
+async function api(url,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(state.activeConnection)headers['X-Elastic-Lens-Connection']=state.activeConnection;const response=await fetch(url,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);return data}
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function bytes(value){if(!value)return '0 B';const units=['B','KB','MB','GB','TB','PB'];let n=value,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return `${n.toFixed(i?1:0)} ${units[i]}`}
 function healthClass(value){return ['green','yellow','red'].includes(value)?value:'unknown'}
@@ -116,6 +116,9 @@ function renderFields(){
   $('fieldSelect').innerHTML='<option value="_all">All fields</option>'+fieldOptions(searchable);
   $('filterField').innerHTML='<option value="">Select a field…</option>'+fieldOptions(searchable);
   $('fieldChips').innerHTML=`<span class="field-summary">${state.fields.length} mapped fields available</span>`;
+  $('aggregationField').innerHTML='<option value="">Select field…</option>'+fieldOptions(state.fields,{includeType:true});
+  $('runAggregation').disabled=!state.fields.length;
+  updateAggregationControls();
   $('pageSubtitle').textContent=`${state.fields.length} mapped fields · ${state.indices.find(i=>i.name===state.index)?.documents?.toLocaleString()||0} documents`;
   updateOperatorOptions();
 }
@@ -155,7 +158,7 @@ function renderActiveFilters(){
 async function loadDocuments(){
   if(!state.index)return;
   const params=new URLSearchParams({page:state.page,size:state.size,q:$('searchInput').value,field:$('fieldSelect').value,sort_field:state.sortField,sort_order:state.sortOrder||"asc",filters:JSON.stringify(state.filters),filter_logic:$('filterLogic').value});
-  try{const data=await api(`/api/indices/${encodeURIComponent(state.index)}/documents?${params}`);Object.assign(state,{documents:data.documents,total:data.total});renderStats();renderTable()}catch(e){showTableError(e.message)}
+  try{const data=await api(`/api/indices/${encodeURIComponent(state.index)}/documents?${params}`);Object.assign(state,{documents:data.documents,total:data.total,selectedIds:[]});renderStats();renderTable()}catch(e){showTableError(e.message)}
 }
 function renderStats(){
   const idx=state.indices.find(x=>x.name===state.index)||{};
@@ -204,25 +207,31 @@ function renderTable(){
     $('tableWrap').innerHTML='<div class="welcome"><div class="welcome-icon">∅</div><h2>No documents match</h2><p>Try changing or clearing your search and filters.</p></div>';
   }else{
     const fieldNames=state.fields.map(field=>field.name);
-    const columns=['_id',...fieldNames,'_actions'];
+    const columns=['_select','_id',...fieldNames,'_actions'];
     const colgroup=`<colgroup>${columns.map(field=>{
-      const saved=field==='_actions'?150:state.columnWidths[columnWidthKey(field)]|| (field==='_id'?190:220);
+      const saved=field==='_actions'?150:field==='_select'?48:state.columnWidths[columnWidthKey(field)]|| (field==='_id'?190:220);
       return `<col data-column="${escapeHtml(field)}" style="width:${saved}px">`;
     }).join('')}</colgroup>`;
-    const headers=`<th class="id-column"><span>_id</span><i class="column-resizer" data-resize-column="_id" aria-label="Resize _id column"></i></th>${state.fields.map(field=>{
+    const headers=`<th class="selection-column"></th><th class="id-column"><span>_id</span><i class="column-resizer" data-resize-column="_id" aria-label="Resize _id column"></i></th>${state.fields.map(field=>{
       const active=state.sortField===field.name;
       const indicator=active?(state.sortOrder==='asc'?'↑ ASC':'↓ DESC'):'↕';
       const sortable=!!field.sortable;
       return `<th class="${sortable?'sortable-column':'mapped-column'}" aria-sort="${active?(state.sortOrder==='asc'?'ascending':'descending'):'none'}"><button type="button" class="column-sort" data-sort-column="${escapeHtml(field.name)}" ${sortable?'':'disabled'} title="${sortable?'Sort by '+escapeHtml(field.name):'This field is not sortable in the current mapping'}"><span>${escapeHtml(field.name)}</span><span class="sort-indicator">${indicator}</span></button><i class="column-resizer" data-resize-column="${escapeHtml(field.name)}" aria-label="Resize ${escapeHtml(field.name)} column"></i></th>`;
     }).join('')}<th class="actions-column">Actions</th>`;
-    const rows=state.documents.map((doc,i)=>`<tr><td class="id-cell" title="${escapeHtml(doc._id)}">${escapeHtml(doc._id)}</td>${state.fields.map(field=>{
+    const rows=state.documents.map((doc,i)=>`<tr><td class="selection-cell"><input type="checkbox" data-select-document="${escapeHtml(doc._id)}" aria-label="Select document ${escapeHtml(doc._id)}"></td><td class="id-cell" title="${escapeHtml(doc._id)}">${escapeHtml(doc._id)}</td>${state.fields.map(field=>{
       const value=display(sourceValue(doc._source,field.name));
       return `<td title="${escapeHtml(value)}">${escapeHtml(value)}</td>`;
     }).join('')}<td><div class="actions"><button class="secondary" data-view="${i}">View</button><button data-edit="${i}">Edit</button><button class="delete" data-delete="${i}">Delete</button></div></td></tr>`).join('');
-    $('tableWrap').innerHTML=`<table class="documents-table">${colgroup}<thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table>`;
+    $('tableWrap').innerHTML=`<div class="bulk-toolbar"><label><input id="selectAllDocuments" type="checkbox" aria-label="Select all documents on this page"> Select page</label><span id="selectedDocumentCount">0 selected</span><div><button type="button" class="secondary" id="exportSelectedJson" disabled>Export JSON</button><button type="button" class="secondary" id="exportSelectedCsv" disabled>Export CSV</button><button type="button" class="danger-quiet" id="deleteSelectedDocuments" disabled>Delete selected</button></div></div><table class="documents-table">${colgroup}<thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table>`;
     const table=$('tableWrap').querySelector('table');
     applyColumnResize(table);
     table.querySelectorAll('[data-sort-column]').forEach(button=>button.onclick=()=>sortByColumn(button.dataset.sortColumn));
+    const selectAll=()=>{const checked=$('selectAllDocuments').checked;table.querySelectorAll('[data-select-document]').forEach(box=>{box.checked=checked});state.selectedIds=checked?state.documents.map(doc=>doc._id):[];updateBulkToolbar()};
+    $('selectAllDocuments').onchange=selectAll;
+    table.querySelectorAll('[data-select-document]').forEach(box=>box.onchange=()=>{const id=box.dataset.selectDocument;if(box.checked&&!state.selectedIds.includes(id))state.selectedIds.push(id);if(!box.checked)state.selectedIds=state.selectedIds.filter(item=>item!==id);$('selectAllDocuments').checked=state.documents.length>0&&state.selectedIds.length===state.documents.length;updateBulkToolbar()});
+    $('exportSelectedJson').onclick=()=>exportSelectedDocuments('json');
+    $('exportSelectedCsv').onclick=()=>exportSelectedDocuments('csv');
+    $('deleteSelectedDocuments').onclick=deleteSelectedDocuments;
     document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openViewer(state.documents[+b.dataset.view]));
     document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(state.documents[+b.dataset.edit]));
     document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>removeDocument(state.documents[+b.dataset.delete]));
@@ -297,3 +306,153 @@ function setupSidebarResize() {
   });
 }
 setupSidebarResize();
+
+
+// Multi-cluster connection profiles. Only the selected profile ID is kept in
+// browser storage; connection credentials remain encrypted in the server DB.
+async function loadConnections(){
+  try{
+    state.connections=await api('/api/connections');
+    const select=$('connectionSelect');
+    const available=state.connections.some(item=>item.id===state.activeConnection);
+    const invalidSelection=!!state.activeConnection&&!available;
+    if(invalidSelection){state.activeConnection='';localStorage.removeItem('elasticLensActiveConnection')}
+    select.innerHTML='<option value="">Default (.env)</option>'+state.connections.map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} — ${escapeHtml(item.url)}</option>`).join('');
+    select.value=state.activeConnection;
+    $('removeConnectionButton').classList.toggle('hidden',!state.activeConnection);
+    $('testConnectionButton').classList.toggle('hidden',!state.activeConnection);
+    if(invalidSelection)await loadOverview();
+  }catch(error){toast(`Could not load connections: ${error.message}`)}
+}
+$('connectionSelect').onchange=async()=>{
+  state.activeConnection=$('connectionSelect').value;
+  if(state.activeConnection)localStorage.setItem('elasticLensActiveConnection',state.activeConnection);
+  else localStorage.removeItem('elasticLensActiveConnection');
+  state.index=null;state.page=1;state.filters=[];state.sortField='';state.sortOrder='';
+  showDashboard();await loadOverview();
+};
+$('addConnectionButton').onclick=()=>{
+  $('connectionError').textContent='';
+  $('connectionForm').reset();
+  $('connectionApiKeyWrap').classList.add('hidden');
+  $('connectionBasicWrap').classList.add('hidden');
+  $('connectionDialog').showModal();
+};
+$('connectionAuth').onchange=()=>{
+  const auth=$('connectionAuth').value;
+  $('connectionApiKeyWrap').classList.toggle('hidden',auth!=='api_key');
+  $('connectionBasicWrap').classList.toggle('hidden',auth!=='basic');
+};
+$('connectionForm').onsubmit=async event=>{
+  event.preventDefault();
+  const auth=$('connectionAuth').value;
+  const payload={name:$('connectionName').value.trim(),url:$('connectionUrl').value.trim(),auth_type:auth};
+  if(auth==='api_key')payload.api_key=$('connectionApiKey').value;
+  if(auth==='basic'){payload.username=$('connectionUsername').value;payload.password=$('connectionPassword').value}
+  try{
+    const created=await api('/api/connections',{method:'POST',body:JSON.stringify(payload)});
+    state.activeConnection=created.id;
+    localStorage.setItem('elasticLensActiveConnection',created.id);
+    $('connectionDialog').close();
+    await loadConnections();
+    $('connectionSelect').value=created.id;
+    showDashboard();await loadOverview();
+    toast('Connection profile saved');
+  }catch(error){$('connectionError').textContent=error.message}
+};
+loadConnections();
+
+
+// Bulk document selection, export and deletion.
+function updateBulkToolbar(){
+  const count=state.selectedIds.length;
+  const label=$('selectedDocumentCount');
+  if(label)label.textContent=count+' selected';
+  ['exportSelectedJson','exportSelectedCsv','deleteSelectedDocuments'].forEach(id=>{const button=$(id);if(button)button.disabled=count===0});
+}
+async function deleteSelectedDocuments(){
+  const ids=[...state.selectedIds];
+  if(!ids.length)return;
+  if(!confirm('Permanently delete '+ids.length+' selected document(s) from "'+state.index+'"? This cannot be undone.'))return;
+  try{
+    const result=await api('/api/indices/'+encodeURIComponent(state.index)+'/bulk-documents/delete',{method:'POST',body:JSON.stringify({ids})});
+    toast(result.deleted+' document(s) deleted'+(result.errors.length?'; '+result.errors.length+' failed':''));
+    state.selectedIds=[];await loadOverview();await loadDocuments();
+  }catch(error){toast('Bulk delete failed: '+error.message)}
+}
+async function exportSelectedDocuments(format){
+  const ids=[...state.selectedIds];if(!ids.length)return;
+  try{
+    const headers={'Content-Type':'application/json'};
+    if(state.activeConnection)headers['X-Elastic-Lens-Connection']=state.activeConnection;
+    const response=await fetch('/api/indices/'+encodeURIComponent(state.index)+'/export-documents?format='+format,{method:'POST',headers,body:JSON.stringify({ids})});
+    if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(error.error||'Export failed ('+response.status+')')}
+    const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download=state.index+'-documents.'+format;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    toast('Exported '+ids.length+' document(s) as '+format.toUpperCase());
+  }catch(error){toast(error.message)}
+}
+
+// Mapping-aware aggregation explorer.
+function updateAggregationControls(){
+  const type=$('aggregationType')?.value;
+  $('aggregationInterval').classList.toggle('hidden',type!=='date_histogram');
+}
+$('aggregationType').onchange=updateAggregationControls;
+$('runAggregation').onclick=async()=>{
+  const field=$('aggregationField').value,type=$('aggregationType').value;
+  if(!field){toast('Select a mapped field');return}
+  $('aggregationResult').innerHTML='<span class="muted">Running aggregation…</span>';
+  const spec={name:'result',type,field,size:12,interval:$('aggregationInterval').value};
+  try{
+    const result=await api('/api/indices/'+encodeURIComponent(state.index)+'/aggregations',{method:'POST',body:JSON.stringify({aggregations:[spec],query:$('searchInput').value,search_field:$('fieldSelect').value})});
+    renderAggregationResult(result,type);
+  }catch(error){$('aggregationResult').innerHTML='<p class="error">'+escapeHtml(error.message)+'</p>'}
+};
+function renderAggregationResult(result,type){
+  const root=$('aggregationResult'),data=result.aggregations?.result||{};
+  if(type==='stats'){
+    root.innerHTML='<div class="aggregation-summary">'+[['Count',data.count],['Min',data.min],['Average',data.avg],['Max',data.max],['Sum',data.sum]].map(([label,value])=>'<div><small>'+label+'</small><strong>'+(value===null||value===undefined?'—':Number(value).toLocaleString())+'</strong></div>').join('')+'</div><p class="aggregation-total">'+Number(result.total).toLocaleString()+' matching documents</p>';
+    return;
+  }
+  if(type==='cardinality'){
+    root.innerHTML='<div class="aggregation-summary"><div><small>Unique values (estimate)</small><strong>'+Number(data.value||0).toLocaleString()+'</strong></div></div><p class="aggregation-total">'+Number(result.total).toLocaleString()+' matching documents</p>';
+    return;
+  }
+  const buckets=data.buckets||[];
+  if(!buckets.length){root.innerHTML='<span class="muted">No buckets returned for this field.</span>';return}
+  const max=Math.max(1,...buckets.map(bucket=>Number(bucket.doc_count||0)));
+  root.innerHTML='<div class="aggregation-chart">'+buckets.map(bucket=>{
+    const label=type==='date_histogram'?new Date(bucket.key_as_string||bucket.key).toLocaleDateString():String(bucket.key);
+    const count=Number(bucket.doc_count||0);
+    return '<div class="aggregation-bar-row"><span title="'+escapeHtml(label)+'">'+escapeHtml(label)+'</span><div><i style="width:'+Math.max(1,count/max*100)+'%"></i></div><strong>'+count.toLocaleString()+'</strong></div>';
+  }).join('')+'</div><p class="aggregation-total">'+Number(result.total).toLocaleString()+' matching documents · '+buckets.length+' buckets</p>';
+}
+
+
+$('removeConnectionButton').onclick=async()=>{
+  const id=state.activeConnection,profile=state.connections.find(item=>item.id===id);
+  if(!id||!confirm('Remove saved connection "'+(profile?.name||id)+'"? This deletes its stored credentials.'))return;
+  try{
+    await api('/api/connections/'+id,{method:'DELETE'});
+    state.activeConnection='';localStorage.removeItem('elasticLensActiveConnection');
+    await loadConnections();showDashboard();await loadOverview();toast('Connection removed');
+  }catch(error){toast(error.message)}
+};
+
+$('testConnectionButton').onclick=async()=>{
+  if(!state.activeConnection)return;
+  const button=$('testConnectionButton');button.disabled=true;button.textContent='Testing…';
+  try{
+    const result=await api('/api/connections/'+state.activeConnection+'/test',{method:'POST'});
+    toast('Connected to '+(result.cluster||'Elasticsearch')+' · '+(result.version||'version unknown'));
+  }catch(error){toast('Connection test failed: '+error.message)}
+  finally{button.disabled=false;button.textContent='Test selected connection'}
+};
+
+$('collectMetricsButton').onclick=async()=>{
+  const button=$('collectMetricsButton');button.disabled=true;button.textContent='Collecting…';
+  try{await api('/api/monitoring/collect',{method:'POST'});await loadMonitoring();toast('Monitoring snapshot saved')}
+  catch(error){toast('Could not collect metrics: '+error.message)}
+  finally{button.disabled=false;button.textContent='Collect now'}
+};
