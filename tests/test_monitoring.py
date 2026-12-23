@@ -21,6 +21,9 @@ def sample_snapshot(**overrides):
         "documents_count": 120,
         "indices_count": 3,
         "active_shards": 8,
+        "indexing_total": 500,
+        "search_total": 250,
+        "avg_query_ms": 3.5,
     }
     snapshot.update(overrides)
     return snapshot
@@ -31,6 +34,9 @@ def test_record_snapshot_persists_derived_metrics(isolated_store):
 
     assert result["metrics"]["storage_used_percent"] == 75
     assert result["metrics"]["heap_used_percent"] == 50
+    assert result["metrics"]["indexing_total"] == 500
+    assert result["metrics"]["search_total"] == 250
+    assert result["metrics"]["avg_query_ms"] == 3.5
     assert monitoring.list_snapshots()[0]["cluster_name"] == "test-cluster"
 
 
