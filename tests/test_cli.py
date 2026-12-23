@@ -1,3 +1,4 @@
+import errno
 import socket
 
 import pytest
@@ -36,7 +37,7 @@ def test_raises_when_no_port_is_available(monkeypatch):
             pass
 
         def bind(self, address):
-            raise OSError(98, "Address already in use")
+            raise OSError(errno.EADDRINUSE, "Address already in use")
 
         def close(self):
             pass
