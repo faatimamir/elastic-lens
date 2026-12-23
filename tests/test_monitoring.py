@@ -1,0 +1,66 @@
+import pytest
+
+from app import monitoring
+
+
+@pytest.fixture
+def isolated_store(tmp_path, monkeypatch):
+    monkeypatch.setattr(monitoring, "_database_path", lambda: tmp_path / "test.sqlite3")
+    monitoring.initialize_monitoring_store()
+
+
+def sample_snapshot(**overrides):
+    snapshot = {
+        "cluster_name": "test-cluster",
+        "status": "green",
+        "unassigned_shards": 0,
+        "storage_total_bytes": 1000,
+        "storage_available_bytes": 250,
+        "heap_used_bytes": 400,
+        "heap_max_bytes": 800,
+        "documents_count": 120,
+        "indices_count": 3,
+        "active_shards": 8,
+    }
+    snapshot.update(overrides)
+    return snapshot
+
+
+def test_record_snapshot_persists_derived_metrics(isolated_store):
+    result = monitoring.record_snapshot(sample_snapshot())
+
+    assert result["metrics"]["storage_used_percent"] == 75
+    assert result["metrics"]["heap_used_percent"] == 50
+    assert monitoring.list_snapshots()[0]["cluster_name"] == "test-cluster"
+
+
+def test_alert_rule_fires_once_until_metric_recovers(isolated_store):
+    rule = monitoring.create_alert_rule(
+        "Disk nearly full", "storage_used_percent", "gte", 80
+    )
+
+    monitoring.record_snapshot(sample_snapshot(storage_available_bytes=150))
+    monitoring.record_snapshot(sample_snapshot(storage_available_bytes=100))
+    assert len(monitoring.list_alert_events()) == 1
+
+    monitoring.record_snapshot(sample_snapshot(storage_available_bytes=300))
+    monitoring.record_snapshot(sample_snapshot(storage_available_bytes=100))
+    events = monitoring.list_alert_events()
+
+    assert len(events) == 2
+    assert events[0]["rule_id"] == rule["id"]
+
+
+def test_alert_rule_rejects_unknown_metric(isolated_store):
+    with pytest.raises(ValueError, match="Unsupported alert metric"):
+        monitoring.create_alert_rule("Invalid", "cluster_password", "eq", 1)
+
+
+def test_delete_alert_rule_removes_rule_and_events(isolated_store):
+    rule = monitoring.create_alert_rule(
+        "Unassigned shards", "unassigned_shards", "gt", 0
+    )
+    monitoring.record_snapshot(sample_snapshot(unassigned_shards=2))
+
+    assert monitoring.delete_alert_rule(rule["id"]) is True
+    assert monitoring.list_alert_rules() == []
