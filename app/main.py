@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.elasticsearch import close_es_client, get_es_client
+from app.elasticsearch import close_es_client, get_es_client, reset_current_connection, set_current_connection
 from app.index_utils import TEXT_TYPES, get_index_fields, source_value, validate_index
 
 logger = logging.getLogger(__name__)
@@ -606,3 +606,19 @@ def delete_document(index: str, document_id: str) -> dict[str, Any]:
 from app.monitoring_api import router as monitoring_router
 
 app.include_router(monitoring_router)
+
+
+@app.middleware("http")
+async def select_cluster_connection(request: Request, call_next):
+    """Select a saved Elasticsearch connection for this request only."""
+    connection_id = request.headers.get("x-elastic-lens-connection") or None
+    token = set_current_connection(connection_id)
+    try:
+        return await call_next(request)
+    finally:
+        reset_current_connection(token)
+
+
+from app.connections_api import router as connections_router
+
+app.include_router(connections_router)
