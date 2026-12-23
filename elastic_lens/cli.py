@@ -1,4 +1,4 @@
-""""Command-line entry point for Elastic Lens."""
+"""Command-line entry point for Elastic Lens."""
 
 from __future__ import annotations
 
@@ -17,7 +17,9 @@ def _version() -> str:
         return __version__
 
 
-def _bind_available_socket(host: str, start_port: int, attempts: int = 100) -> tuple[socket.socket, int]:
+def _bind_available_socket(
+    host: str, start_port: int, attempts: int = 100
+) -> tuple[socket.socket, int]:
     """Bind the requested port, trying subsequent ports when it is occupied."""
     if not 0 <= start_port <= 65535:
         raise SystemExit("Port must be between 0 and 65535.")
@@ -39,7 +41,9 @@ def _bind_available_socket(host: str, start_port: int, attempts: int = 100) -> t
             if error.errno == errno.EADDRINUSE or getattr(error, "winerror", None) == 10048:
                 last_error = error
                 continue
-            raise SystemExit(f"Could not start Elastic Lens on {host}:{port}: {error}") from error
+            raise SystemExit(
+                f"Could not start Elastic Lens on {host}:{port}: {error}"
+            ) from error
 
     raise SystemExit(
         f"No available port found starting at {start_port}. "
@@ -82,7 +86,10 @@ def main() -> None:
 
         sock, port = _bind_available_socket(host, start_port)
         if port != start_port:
-            print(f"Port {start_port} is occupied; starting Elastic Lens on port {port} instead.")
+            print(
+                f"Port {start_port} is occupied; "
+                f"starting Elastic Lens on port {port} instead."
+            )
         config = uvicorn.Config(app, host=host, port=port, reload=reload)
         server = uvicorn.Server(config)
         try:
@@ -93,4 +100,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-"
