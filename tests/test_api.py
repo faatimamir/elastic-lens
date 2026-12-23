@@ -52,3 +52,55 @@ def test_document_endpoint_rejects_non_object_source():
 
     assert response.status_code == 422
     assert response.json()["error"] == "Invalid request"
+
+
+def test_overview_endpoint_returns_cluster_and_index_metrics(monkeypatch):
+    class FakeResponse:
+        body = [
+            {
+                "index": "products",
+                "docs.count": "42",
+                "store.size": "12kb",
+                "health": "green",
+                "status": "open",
+            }
+        ]
+
+    class FakeCluster:
+        def health(self):
+            return {
+                "cluster_name": "test-cluster",
+                "status": "green",
+                "number_of_nodes": 1,
+                "active_shards": 3,
+            }
+
+    class FakeIndices:
+        def stats(self, **kwargs):
+            return {
+                "_all": {
+                    "total": {
+                        "store": {"size_in_bytes": 12288}
+                    }
+                }
+            }
+
+    class FakeElasticsearch:
+        cluster = FakeCluster()
+        indices = FakeIndices()
+
+        class cat:
+            @staticmethod
+            def indices(**kwargs):
+                return FakeResponse()
+
+    monkeypatch.setattr(main, "get_es_client", lambda: FakeElasticsearch())
+
+    with TestClient(main.app) as client:
+        response = client.get("/api/overview")
+
+    assert response.status_code == 200
+    assert response.json()["indices_count"] == 1
+    assert response.json()["documents_count"] == 42
+    assert response.json()["store_bytes"] == 12288
+    assert response.json()["status"] == "green"
