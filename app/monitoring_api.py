@@ -1,6 +1,7 @@
 """API routes for persisted monitoring history and alert rules."""
 
 from typing import Any
+import os
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -31,7 +32,11 @@ def collect_monitoring_snapshot() -> dict[str, Any]:
     from app.main import cluster_overview
 
     try:
-        return monitoring.record_snapshot(cluster_overview(), connection_id=current_connection_id())
+        return monitoring.record_snapshot(
+            cluster_overview(),
+            retention_days=max(1, int(os.getenv("ELASTIC_LENS_MONITOR_RETENTION_DAYS", "30"))),
+            connection_id=current_connection_id(),
+        )
     except Exception as error:
         if isinstance(error, HTTPException):
             raise error
