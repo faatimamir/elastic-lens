@@ -104,3 +104,37 @@ def test_overview_endpoint_returns_cluster_and_index_metrics(monkeypatch):
     assert response.json()["documents_count"] == 42
     assert response.json()["store_bytes"] == 12288
     assert response.json()["status"] == "green"
+
+
+def test_mapping_aware_filter_builder_handles_nested_fields():
+    field = {
+        "name": "reviews.rating",
+        "type": "integer",
+        "exact_field": "reviews.rating",
+        "supports_exact": True,
+        "nested_path": "reviews",
+    }
+
+    assert main.build_field_filter(field, "gte", 4) == {
+        "nested": {
+            "path": "reviews",
+            "query": {"range": {"reviews.rating": {"gte": 4}}},
+        }
+    }
+
+
+def test_mapping_aware_filter_builder_rejects_contains_on_keyword():
+    field = {
+        "name": "status",
+        "type": "keyword",
+        "exact_field": "status",
+        "supports_exact": True,
+        "nested_path": None,
+    }
+
+    try:
+        main.build_field_filter(field, "contains", "active")
+    except ValueError as error:
+        assert "only available for text fields" in str(error)
+    else:
+        raise AssertionError("Expected an unsupported filter operation to be rejected")
