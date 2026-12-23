@@ -64,3 +64,28 @@ def test_delete_alert_rule_removes_rule_and_events(isolated_store):
 
     assert monitoring.delete_alert_rule(rule["id"]) is True
     assert monitoring.list_alert_rules() == []
+
+
+def test_history_and_alerts_are_isolated_per_connection(isolated_store):
+    first = monitoring.create_alert_rule(
+        "First cluster disk", "storage_used_percent", "gte", 80, "cluster-a"
+    )
+    second = monitoring.create_alert_rule(
+        "Second cluster disk", "storage_used_percent", "gte", 80, "cluster-b"
+    )
+
+    monitoring.record_snapshot(
+        sample_snapshot(storage_available_bytes=100),
+        connection_id="cluster-a",
+    )
+    monitoring.record_snapshot(
+        sample_snapshot(storage_available_bytes=50),
+        connection_id="cluster-b",
+    )
+
+    assert [item["id"] for item in monitoring.list_alert_rules("cluster-a")] == [first["id"]]
+    assert [item["id"] for item in monitoring.list_alert_rules("cluster-b")] == [second["id"]]
+    assert len(monitoring.list_snapshots(connection_id="cluster-a")) == 1
+    assert len(monitoring.list_snapshots(connection_id="cluster-b")) == 1
+    assert len(monitoring.list_alert_events(connection_id="cluster-a")) == 1
+    assert len(monitoring.list_alert_events(connection_id="cluster-b")) == 1
