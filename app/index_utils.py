@@ -7,6 +7,8 @@ INDEX_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,254}$")
 NUMERIC_TYPES = {"byte", "short", "integer", "long", "unsigned_long", "half_float", "float", "double", "scaled_float"}
 DATE_TYPES = {"date", "date_nanos"}
 EXACT_TYPES = {"keyword", "constant_keyword", "wildcard", "boolean", "byte", "short", "integer", "long", "unsigned_long", "half_float", "float", "double", "scaled_float", "date", "date_nanos", "ip", "version"}
+TEXT_TYPES = {"text", "match_only_text", "search_as_you_type"}
+FILTERABLE_TYPES = EXACT_TYPES | TEXT_TYPES | {"flattened"}
 
 
 def validate_index(index: str) -> str:
@@ -34,14 +36,15 @@ def flatten_properties(properties: dict[str, Any] | None, prefix: str = "", nest
                 exact_field = f"{path}.{subfield}"
                 break
 
-        searchable = field_type not in {"object", "nested", "binary", "geo_shape"}
+        searchable = field_type in FILTERABLE_TYPES
+        supports_exact = field_type in EXACT_TYPES or exact_field != path
         aggregatable = field_type in EXACT_TYPES or exact_field != path
         fields.append({
             "name": path,
             "type": field_type,
             "searchable": searchable,
             "exact_field": exact_field,
-            "supports_exact": field_type != "text" or exact_field != path,
+            "supports_exact": supports_exact,
             "aggregatable": aggregatable,
             "sortable": aggregatable or field_type in {"text"} and exact_field != path,
             "nested_path": current_nested,
@@ -58,7 +61,22 @@ def get_index_fields(es: Any, index: str) -> list[dict[str, Any]]:
     if index_mapping is None:
         raise ValueError(f"Mapping not found for index: {index}")
     properties = index_mapping.get("mappings", {}).get("properties", {})
-    return flatten_properties(properties)
+    fields = flatten_properties(properties)
+    runtime_fields = index_mapping.get("mappings", {}).get("runtime", {})
+    for name, details in runtime_fields.items():
+        field_type = details.get("type", "")
+        fields.append({
+            "name": name,
+            "type": field_type,
+            "searchable": field_type in FILTERABLE_TYPES,
+            "exact_field": name,
+            "supports_exact": field_type in EXACT_TYPES,
+            "aggregatable": field_type in EXACT_TYPES,
+            "sortable": field_type in EXACT_TYPES,
+            "nested_path": None,
+            "runtime": True,
+        })
+    return fields
 
 
 def source_value(source: dict[str, Any], dotted_path: str) -> Any:
