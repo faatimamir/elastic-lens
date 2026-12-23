@@ -17,7 +17,8 @@ async function loadOverview(){
     $('dashboardTable').innerHTML='<div class="welcome"><h2>Could not connect to Elasticsearch</h2><p>Check your connection settings and refresh.</p></div>';
   }
 }
-function showDashboard(){state.index=null;$('explorerView').classList.add('hidden');$('dashboardView').classList.remove('hidden');$('pageEyebrow').textContent='CLUSTER OVERVIEW';$('pageTitle').textContent='Dashboard';$('pageSubtitle').textContent='Your Elasticsearch data at a glance.';renderIndices()}\nfunction renderIndices(){
+function showDashboard(){state.index=null;$('explorerView').classList.add('hidden');$('dashboardView').classList.remove('hidden');$('pageEyebrow').textContent='CLUSTER OVERVIEW';$('pageTitle').textContent='Dashboard';$('pageSubtitle').textContent='Your Elasticsearch data at a glance.';renderIndices()}
+function renderIndices(){
   $('indexCount').textContent=state.indices.length;
   const term=$('indexFilter').value.trim().toLowerCase();
   const rows=state.indices.filter(x=>x.name.toLowerCase().includes(term));
