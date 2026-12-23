@@ -76,3 +76,8 @@ def close_es_client(connection_id: str | None = None) -> None:
     for client in _clients.values():
         client.close()
     _clients.clear()
+
+
+def current_connection_id() -> str | None:
+    """Return the saved profile selected for the current request, if any."""
+    return _current_connection_id.get()
