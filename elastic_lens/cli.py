@@ -38,7 +38,11 @@ def _bind_available_socket(
             return sock, int(sock.getsockname()[1])
         except OSError as error:
             sock.close()
-            if error.errno == errno.EADDRINUSE or getattr(error, "winerror", None) == 10048:
+            address_in_use = (
+                error.errno == errno.EADDRINUSE
+                or getattr(error, "winerror", None) == 10048
+            )
+            if address_in_use:
                 last_error = error
                 continue
             raise SystemExit(
@@ -85,7 +89,7 @@ def main() -> None:
             ) from error
 
         sock, port = _bind_available_socket(host, start_port)
-        if port != start_port:
+        if start_port != 0 and port != start_port:
             print(
                 f"Port {start_port} is occupied; "
                 f"starting Elastic Lens on port {port} instead."
