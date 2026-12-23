@@ -9,6 +9,8 @@ description = "A Python toolkit and web dashboard for exploring Elasticsearch cl
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Fatima Mir" }]
+license = "MIT"
+license-files = ["LICENSE"]
 keywords = ["elasticsearch", "search", "database", "dashboard", "developer-tools"]
 classifiers = [
   "Development Status :: 3 - Alpha",
