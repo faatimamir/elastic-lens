@@ -154,7 +154,7 @@ function renderTable(){
     }).join('')}</colgroup>`;
     const headers=`<th class="id-column"><span>_id</span><i class="column-resizer" data-resize-column="_id" aria-label="Resize _id column"></i></th>${state.fields.map(field=>{
       const active=state.sortField===field.name;
-      const indicator=active?(state.sortOrder==='asc'?'↑':'↓'):'↕';
+      const indicator=active?(state.sortOrder==='asc'?'↑ ASC':'↓ DESC'):'↕';
       const sortable=!!field.sortable;
       return `<th class="${sortable?'sortable-column':'mapped-column'}" aria-sort="${active?(state.sortOrder==='asc'?'ascending':'descending'):'none'}"><button type="button" class="column-sort" data-sort-column="${escapeHtml(field.name)}" ${sortable?'':'disabled'} title="${sortable?'Sort by '+escapeHtml(field.name):'This field is not sortable in the current mapping'}"><span>${escapeHtml(field.name)}</span><span class="sort-indicator">${indicator}</span></button><i class="column-resizer" data-resize-column="${escapeHtml(field.name)}" aria-label="Resize ${escapeHtml(field.name)} column"></i></th>`;
     }).join('')}<th class="actions-column">Actions</th>`;
