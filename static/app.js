@@ -315,10 +315,13 @@ async function loadConnections(){
     state.connections=await api('/api/connections');
     const select=$('connectionSelect');
     const available=state.connections.some(item=>item.id===state.activeConnection);
-    if(state.activeConnection&&!available){state.activeConnection='';localStorage.removeItem('elasticLensActiveConnection')}
+    const invalidSelection=!!state.activeConnection&&!available;
+    if(invalidSelection){state.activeConnection='';localStorage.removeItem('elasticLensActiveConnection')}
     select.innerHTML='<option value="">Default (.env)</option>'+state.connections.map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} — ${escapeHtml(item.url)}</option>`).join('');
     select.value=state.activeConnection;
     $('removeConnectionButton').classList.toggle('hidden',!state.activeConnection);
+    $('testConnectionButton').classList.toggle('hidden',!state.activeConnection);
+    if(invalidSelection)await loadOverview();
   }catch(error){toast(`Could not load connections: ${error.message}`)}
 }
 $('connectionSelect').onchange=async()=>{
@@ -482,4 +485,14 @@ $('removeConnectionButton').onclick=async()=>{
     state.activeConnection='';localStorage.removeItem('elasticLensActiveConnection');
     await loadConnections();showDashboard();await loadOverview();toast('Connection removed');
   }catch(error){toast(error.message)}
+};
+
+$('testConnectionButton').onclick=async()=>{
+  if(!state.activeConnection)return;
+  const button=$('testConnectionButton');button.disabled=true;button.textContent='Testing…';
+  try{
+    const result=await api('/api/connections/'+state.activeConnection+'/test',{method:'POST'});
+    toast('Connected to '+(result.cluster||'Elasticsearch')+' · '+(result.version||'version unknown'));
+  }catch(error){toast('Connection test failed: '+error.message)}
+  finally{button.disabled=false;button.textContent='Test selected connection'}
 };
