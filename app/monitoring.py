@@ -42,6 +42,7 @@ def initialize_monitoring_store() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 collected_at TEXT NOT NULL,
                 cluster_name TEXT,
+                connection_id TEXT,
                 status TEXT,
                 metrics_json TEXT NOT NULL
             );
@@ -55,11 +56,13 @@ def initialize_monitoring_store() -> None:
                 threshold REAL NOT NULL,
                 enabled INTEGER NOT NULL DEFAULT 1,
                 is_firing INTEGER NOT NULL DEFAULT 0,
+                connection_id TEXT,
                 created_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS alert_events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 rule_id INTEGER NOT NULL,
+                connection_id TEXT,
                 fired_at TEXT NOT NULL,
                 metric TEXT NOT NULL,
                 observed_value REAL NOT NULL,
@@ -71,6 +74,15 @@ def initialize_monitoring_store() -> None:
                 ON alert_events(fired_at);
             """
         )
+        # Migrate databases created by earlier Elastic Lens releases.
+        for table, column in (
+            ("metric_snapshots", "connection_id"),
+            ("alert_rules", "connection_id"),
+            ("alert_events", "connection_id"),
+        ):
+            columns = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+            if column not in columns:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
 
 
 def _metric_values(snapshot: dict[str, Any]) -> dict[str, float | None]:
@@ -108,23 +120,28 @@ def _positive(value: Any) -> bool:
     return number is not None and number > 0
 
 
-def record_snapshot(snapshot: dict[str, Any], retention_days: int = 30) -> dict[str, Any]:
+def record_snapshot(
+    snapshot: dict[str, Any],
+    retention_days: int = 30,
+    connection_id: str | None = None,
+) -> dict[str, Any]:
     initialize_monitoring_store()
     collected_at = datetime.now(timezone.utc).isoformat()
     metrics = _metric_values(snapshot)
     with _connect() as db:
         cursor = db.execute(
-            "INSERT INTO metric_snapshots(collected_at, cluster_name, status, metrics_json) VALUES (?, ?, ?, ?)",
+            "INSERT INTO metric_snapshots(collected_at, cluster_name, connection_id, status, metrics_json) VALUES (?, ?, ?, ?, ?)",
             (
                 collected_at,
                 snapshot.get("cluster_name"),
+                connection_id,
                 snapshot.get("status"),
                 json.dumps(metrics, separators=(",", ":")),
             ),
         )
         cutoff = (datetime.now(timezone.utc) - timedelta(days=max(1, retention_days))).isoformat()
         db.execute("DELETE FROM metric_snapshots WHERE collected_at < ?", (cutoff,))
-        _evaluate_rules(db, metrics, collected_at)
+        _evaluate_rules(db, metrics, collected_at, connection_id)
         snapshot_id = cursor.lastrowid
     return {"id": snapshot_id, "collected_at": collected_at, "metrics": metrics}
 
@@ -133,8 +150,12 @@ def _evaluate_rules(
     db: sqlite3.Connection,
     metrics: dict[str, float | None],
     fired_at: str,
+    connection_id: str | None,
 ) -> None:
-    rules = db.execute("SELECT * FROM alert_rules WHERE enabled = 1").fetchall()
+    rules = db.execute(
+        "SELECT * FROM alert_rules WHERE enabled = 1 AND connection_id IS ?",
+        (connection_id,),
+    ).fetchall()
     for rule in rules:
         value = metrics.get(rule["metric"])
         if value is None:
@@ -153,9 +174,9 @@ def _evaluate_rules(
             message = f'{rule["name"]}: {rule["metric"]} is {value:g} (threshold {operator} {threshold:g})'
             db.execute(
                 """INSERT INTO alert_events
-                   (rule_id, fired_at, metric, observed_value, threshold, message)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (rule["id"], fired_at, rule["metric"], value, threshold, message),
+                   (rule_id, connection_id, fired_at, metric, observed_value, threshold, message)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (rule["id"], connection_id, fired_at, rule["metric"], value, threshold, message),
             )
         db.execute(
             "UPDATE alert_rules SET is_firing = ? WHERE id = ?",
@@ -163,20 +184,21 @@ def _evaluate_rules(
         )
 
 
-def list_snapshots(limit: int = 500) -> list[dict[str, Any]]:
+def list_snapshots(limit: int = 500, connection_id: str | None = None) -> list[dict[str, Any]]:
     initialize_monitoring_store()
     bounded_limit = min(max(limit, 1), 2000)
     with _connect() as db:
         rows = db.execute(
-            "SELECT id, collected_at, cluster_name, status, metrics_json "
-            "FROM metric_snapshots ORDER BY id DESC LIMIT ?",
-            (bounded_limit,),
+            "SELECT id, collected_at, cluster_name, connection_id, status, metrics_json "
+            "FROM metric_snapshots WHERE connection_id IS ? ORDER BY id DESC LIMIT ?",
+            (connection_id, bounded_limit),
         ).fetchall()
     return [
         {
             "id": row["id"],
             "collected_at": row["collected_at"],
             "cluster_name": row["cluster_name"],
+            "connection_id": row["connection_id"],
             "status": row["status"],
             "metrics": json.loads(row["metrics_json"]),
         }
@@ -189,6 +211,7 @@ def create_alert_rule(
     metric: str,
     operator: str,
     threshold: float,
+    connection_id: str | None = None,
 ) -> dict[str, Any]:
     initialize_monitoring_store()
     clean_name = name.strip()
@@ -202,8 +225,8 @@ def create_alert_rule(
         raise ValueError("Alert threshold must be a number")
     with _connect() as db:
         cursor = db.execute(
-            "INSERT INTO alert_rules(name, metric, operator, threshold, created_at) VALUES (?, ?, ?, ?, ?)",
-            (clean_name, metric, operator, float(threshold), datetime.now(timezone.utc).isoformat()),
+            "INSERT INTO alert_rules(name, metric, operator, threshold, created_at, connection_id) VALUES (?, ?, ?, ?, ?, ?)",
+            (clean_name, metric, operator, float(threshold), datetime.now(timezone.utc).isoformat(), connection_id),
         )
         row = db.execute("SELECT * FROM alert_rules WHERE id = ?", (cursor.lastrowid,)).fetchone()
     return _rule_dict(row)
@@ -219,13 +242,14 @@ def _rule_dict(row: sqlite3.Row) -> dict[str, Any]:
         "enabled": bool(row["enabled"]),
         "is_firing": bool(row["is_firing"]),
         "created_at": row["created_at"],
+        "connection_id": row["connection_id"],
     }
 
 
-def list_alert_rules() -> list[dict[str, Any]]:
+def list_alert_rules(connection_id: str | None = None) -> list[dict[str, Any]]:
     initialize_monitoring_store()
     with _connect() as db:
-        rows = db.execute("SELECT * FROM alert_rules ORDER BY id DESC").fetchall()
+        rows = db.execute("SELECT * FROM alert_rules WHERE connection_id IS ? ORDER BY id DESC", (connection_id,)).fetchall()
     return [_rule_dict(row) for row in rows]
 
 
@@ -237,7 +261,7 @@ def delete_alert_rule(rule_id: int) -> bool:
     return cursor.rowcount > 0
 
 
-def list_alert_events(limit: int = 100) -> list[dict[str, Any]]:
+def list_alert_events(limit: int = 100, connection_id: str | None = None) -> list[dict[str, Any]]:
     initialize_monitoring_store()
     bounded_limit = min(max(limit, 1), 1000)
     with _connect() as db:
@@ -245,7 +269,8 @@ def list_alert_events(limit: int = 100) -> list[dict[str, Any]]:
             """SELECT e.id, e.rule_id, r.name AS rule_name, e.fired_at,
                       e.metric, e.observed_value, e.threshold, e.message
                FROM alert_events e LEFT JOIN alert_rules r ON r.id = e.rule_id
+               WHERE e.connection_id IS ?
                ORDER BY e.id DESC LIMIT ?""",
-            (bounded_limit,),
+            (connection_id, bounded_limit),
         ).fetchall()
     return [dict(row) for row in rows]
