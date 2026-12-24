@@ -1,6 +1,7 @@
 # Elastic Lens
 
 [![PyPI](https://img.shields.io/pypi/v/elastic-lens)](https://pypi.org/project/elastic-lens/)
+[![Downloads](https://static.pepy.tech/personalized-badge/elastic-lens?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/elastic-lens)
 [![Python](https://img.shields.io/pypi/pyversions/elastic-lens)](https://pypi.org/project/elastic-lens/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Tests](https://github.com/faatimamir/elastic-lens/actions/workflows/tests.yml/badge.svg)](https://github.com/faatimamir/elastic-lens/actions/workflows/tests.yml)
