@@ -119,6 +119,20 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 Keep the key private and persistent. Back up `elastic-lens.key` together with the SQLite database, or back up your configured environment key. Losing or changing the key makes previously saved credentials unreadable.
 
+### BYOK AI agent
+
+Open **AI Agent** in the dashboard to ask questions about the currently selected Elasticsearch cluster. Choose a provider, enter its model ID and API key, optionally set a custom API base URL, test the credentials, and save. Supported provider presets include OpenAI, Claude (Anthropic), Google Gemini, Mistral, OpenRouter, DeepSeek, Groq, xAI, Together AI, Fireworks AI, Cerebras, OpenCode-compatible gateways, and local Ollama. The custom OpenAI-compatible option can connect other compatible gateways and inference services.
+
+Provider API keys are encrypted in the local SQLite database using the same persistent Fernet key as saved Elasticsearch credentials. Keys are never returned by the configuration API. Ollama can be used locally without a key. Model IDs are entered manually because model availability and naming depend on each provider and account.
+
+The first agent version is intentionally read-only. It can inspect cluster health, list indices, read mappings, count documents, inspect index statistics, and run limited document searches. It cannot create, update, or delete indices or documents, or change cluster settings. Prompts and any retrieved Elasticsearch content sent to the agent are processed by the selected AI provider; review that provider's data handling terms before using sensitive cluster data.
+
+Install the dashboard extra to use the agent:
+
+```bash
+pip install "elastic-lens[dashboard]"
+```
+
 ## Requirements and compatibility
 
 - Python 3.10+
