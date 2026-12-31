@@ -25,6 +25,12 @@ PROVIDERS = [
     {"id": "gemini", "name": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com", "protocol": "gemini"},
     {"id": "mistral", "name": "Mistral", "base_url": "https://api.mistral.ai/v1", "protocol": "openai"},
     {"id": "openrouter", "name": "OpenRouter", "base_url": "https://openrouter.ai/api/v1", "protocol": "openai"},
+    {"id": "deepseek", "name": "DeepSeek", "base_url": "https://api.deepseek.com/v1", "protocol": "openai"},
+    {"id": "groq", "name": "Groq", "base_url": "https://api.groq.com/openai/v1", "protocol": "openai"},
+    {"id": "xai", "name": "xAI", "base_url": "https://api.x.ai/v1", "protocol": "openai"},
+    {"id": "together", "name": "Together AI", "base_url": "https://api.together.xyz/v1", "protocol": "openai"},
+    {"id": "fireworks", "name": "Fireworks AI", "base_url": "https://api.fireworks.ai/inference/v1", "protocol": "openai"},
+    {"id": "cerebras", "name": "Cerebras", "base_url": "https://api.cerebras.ai/v1", "protocol": "openai"},
     {"id": "opencode", "name": "OpenCode / OpenCode Gateway", "base_url": "", "protocol": "openai"},
     {"id": "ollama", "name": "Ollama (local)", "base_url": "http://localhost:11434/v1", "protocol": "openai"},
     {"id": "custom", "name": "Custom OpenAI-compatible API", "base_url": "", "protocol": "openai"},
@@ -155,7 +161,13 @@ def _run_tool(name: str, args: dict[str, Any]) -> Any:
         # The model may only use a read-only query body. Reject script and
         # update/delete-like constructs even if returned by the model.
         forbidden = {"script", "script_score", "percolate", "terms_lookup"}
-        if forbidden.intersection(query.keys()):
+        def has_forbidden_clause(value: Any) -> bool:
+            if isinstance(value, dict):
+                return bool(forbidden.intersection(value)) or any(has_forbidden_clause(item) for item in value.values())
+            if isinstance(value, list):
+                return any(has_forbidden_clause(item) for item in value)
+            return False
+        if has_forbidden_clause(query):
             raise ValueError("That query feature is not enabled in the AI agent.")
         result = es.search(index=index, query=query, size=min(max(int(args.get("size", 5)), 1), 10), source=True)
         return {"index": index, "total": result.get("hits", {}).get("total"), "documents": [{"id": hit.get("_id"), "source": hit.get("_source")} for hit in result.get("hits", {}).get("hits", [])]}
