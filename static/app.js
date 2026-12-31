@@ -359,17 +359,16 @@ $('addConnectionButton').onclick=()=>{
 // Values are parsed as text; the file is never executed or uploaded.
 function parseElasticEnv(source){
   const values={};
-  for(const rawLine of source.split(/\\r?\\n/)){
+  for(const rawLine of source.split(/\r?\n/)){
     const line=rawLine.trim();
     if(!line||line.startsWith('#'))continue;
-    const match=line.match(/^(?:export\\s+)?([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)$/);
+    const match=line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
     if(!match)continue;
     let value=match[2].trim();
     if((value.startsWith('"')&&value.endsWith('"'))||(value.startsWith("'")&&value.endsWith("'"))){
       value=value.slice(1,-1);
-      if(match[2].trim().startsWith('"')){try{value=JSON.parse('"'+value.replace(/\\\\/g,'\\\\\\\\').replace(/"/g,'\\\\"')+'"')}catch(_){}}
     }else{
-      value=value.replace(/\\s+#.*$/,'').trim();
+      value=value.replace(/\s+#.*$/,'').trim();
     }
     values[match[1].toUpperCase()]=value;
   }
@@ -408,8 +407,8 @@ $('parseEnvButton').onclick=async()=>{
     $('connectionApiKeyWrap').classList.toggle('hidden',detected.auth!=='api_key');
     $('connectionBasicWrap').classList.toggle('hidden',detected.auth!=='basic');
     if(!$('connectionName').value.trim()){
-      const filename=file?.name?.replace(/^\\.env(?:[.-]?)/i,'').replace(/\\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
-      $('connectionName').value=filename?filename.replace(/\\b\\w/g,c=>c.toUpperCase()):'Imported cluster';
+      const filename=file?.name?.replace(/^\.env(?:[.-]?)/i,'').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
+      $('connectionName').value=filename?filename.replace(/\b\w/g,c=>c.toUpperCase()):'Imported cluster';
     }
     $('envImportError').textContent='';
     $('envImportPanel').classList.add('hidden');
