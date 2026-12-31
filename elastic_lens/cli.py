@@ -94,6 +94,11 @@ def main() -> None:
                 f"Port {start_port} is occupied; "
                 f"starting Elastic Lens on port {port} instead."
             )
+        display_host = "127.0.0.1" if host in {"0.0.0.0", "::"} else host
+        if ":" in display_host and not display_host.startswith("["):
+            display_host = f"[{display_host}]"
+        print(f"Elastic Lens is running at: http://{display_host}:{port}")
+        print("Press CTRL+C to stop the server.")
         config = uvicorn.Config(app, host=host, port=port, reload=reload)
         server = uvicorn.Server(config)
         try:
