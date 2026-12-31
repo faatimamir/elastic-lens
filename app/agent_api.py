@@ -6,7 +6,6 @@ import json
 import re
 import sqlite3
 from typing import Any
-from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -121,6 +120,8 @@ def _fetch_models(provider: str, api_key: str) -> list[str]:
     response.raise_for_status()
     payload = response.json()
     records = payload.get("data", payload.get("models", []))
+    if provider == "gemini":
+        records = [model for model in records if "generateContent" in model.get("supportedGenerationMethods", [])]
     models = {_model_id(model) for model in records if isinstance(model, dict)}
     return sorted(model for model in models if model)
 
@@ -278,8 +279,11 @@ def test_provider(payload: ConfigPayload) -> dict[str, Any]:
     if provider not in PROVIDER_MAP:
         raise HTTPException(status_code=400, detail="Unsupported AI provider.")
     try:
-        base = _base_url(provider, payload.base_url)
+        base = _base_url(provider)
         key = payload.api_key.strip()
+        if not key and provider != "ollama":
+            current = _config()
+            key = current["api_key"] if current and current["provider"] == provider else ""
         if provider != "ollama" and not key:
             raise ValueError("Enter an API key to test this provider.")
         result = _provider_call({"provider": provider, "model": _resolve_model(provider, payload.model), "base_url": base, "api_key": key}, "Reply with the single word OK.", "Test connection")
