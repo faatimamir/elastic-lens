@@ -103,6 +103,19 @@
   <dialog id="connectionDialog">
     <form method="dialog" id="connectionForm">
       <div class="dialog-head"><div><p class="eyebrow">CLUSTER SETUP</p><h2>Add connection</h2></div><button value="cancel" class="icon-button">×</button></div>
+      <div class="env-import-intro">
+        <p>Already have Elasticsearch settings? Import them from an <code>.env</code> file or paste the contents below.</p>
+        <button id="toggleEnvImport" type="button" class="secondary env-toggle">Import .env configuration</button>
+      </div>
+      <section id="envImportPanel" class="env-import-panel hidden" aria-label="Import environment configuration">
+        <label for="envFileInput">Upload environment file</label>
+        <input id="envFileInput" type="file" accept=".env,.txt,text/plain">
+        <label for="envTextInput">Or paste .env contents</label>
+        <textarea id="envTextInput" rows="6" spellcheck="false" placeholder="ELASTICSEARCH_URL=https://localhost:9200&#10;ELASTICSEARCH_API_KEY=..."></textarea>
+        <p class="env-import-note">The file is read locally in your browser. Elastic Lens only sends the extracted connection settings when you save.</p>
+        <button id="parseEnvButton" type="button">Detect settings</button>
+        <p id="envImportError" class="error" role="alert"></p>
+      </section>
       <label>Connection name<input id="connectionName" required maxlength="80" placeholder="Production cluster"></label>
       <label>Elasticsearch URL<input id="connectionUrl" type="url" required placeholder="https://elasticsearch.example.com:9200"></label>
       <label>Authentication<select id="connectionAuth"><option value="none">No authentication</option><option value="api_key">API key</option><option value="basic">Username and password</option></select></label>
@@ -111,7 +124,8 @@
         <label>Username<input id="connectionUsername" autocomplete="username"></label>
         <label>Password<input id="connectionPassword" type="password" autocomplete="new-password"></label>
       </div>
-      <p class="muted">Credentials are encrypted on the server. Set ELASTIC_LENS_ENCRYPTION_KEY before saving authenticated connections.</p>
+      <div class="connection-test-row"><button id="testNewConnectionButton" type="button" class="secondary">Test connection</button><span id="connectionTestResult" role="status"></span></div>
+      <p class="muted">Credentials are encrypted before storage. If authenticated connection saving reports a key-configuration error, configure ELASTIC_LENS_ENCRYPTION_KEY.</p>
       <p id="connectionError" class="error"></p>
       <div class="dialog-actions"><button type="submit" formnovalidate value="cancel" class="secondary">Cancel</button><button id="saveConnectionButton" value="default">Save connection</button></div>
     </form>
