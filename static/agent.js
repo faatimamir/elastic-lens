@@ -119,7 +119,11 @@
   });
   $("closeAgentButton").addEventListener("click", () => dialog.close());
   $("agentSettingsButton").addEventListener("click", () => $("agentSettings").classList.toggle("hidden"));
-  $("agentProvider").addEventListener("change", providerChanged);
+  $("agentProvider").addEventListener("change", () => {
+    $("agentApiKey").value = "";
+    $("agentModel").dataset.selected = "";
+    providerChanged();
+  });
   $("agentApiKey").addEventListener("input", () => {
     clearTimeout(modelTimer);
     if ($("agentProvider").value === "ollama") return;
