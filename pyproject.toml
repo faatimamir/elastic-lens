@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "elastic-lens"
 version = "0.1.6"
-description = "A Python toolkit and web dashboard for exploring Elasticsearch clusters."
+description = "A Python toolkit and Elasticsearch dashboard with a BYOK AI cluster assistant."
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Fatima Mir" }]
 license = "MIT"
 license-files = ["LICENSE"]
-keywords = ["elasticsearch", "search", "database", "dashboard", "developer-tools"]
+keywords = ["elasticsearch", "search", "database", "dashboard", "developer-tools", "ai-agent", "byok", "llm"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
