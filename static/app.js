@@ -373,7 +373,7 @@ function parseElasticEnv(source){
     values[match[1].toUpperCase()]=value;
   }
   const first=(keys)=>{for(const key of keys){if(values[key])return values[key]}return ''};
-  let url=first(['ELASTICSEARCH_URL','ELASTICSEARCH_HOSTS','ELASTICSEARCH_ENDPOINT','ES_URL','ELASTIC_URL','OPENSEARCH_URL']);
+  let url=first(['ELASTICSEARCH_URL','ELASTICSEARCH_HOSTS','ELASTICSEARCH_ENDPOINT','ELASTICSEARCH_NODE','ES_URL','ELASTIC_URL','OPENSEARCH_URL']);
   if(url.startsWith('[')){try{const parsed=JSON.parse(url);if(Array.isArray(parsed))url=parsed[0]||''}catch(_){}}
   url=url.split(/[;,]/)[0].trim();
   const apiKey=first(['ELASTICSEARCH_API_KEY','ELASTICSEARCH_APIKEY','ES_API_KEY','ELASTIC_API_KEY']);
