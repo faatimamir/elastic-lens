@@ -5,6 +5,7 @@
   let providers = [];
   let config = {configured:false};
   let busy = false;
+  let modelTimer = null;
   const connectionHeaders = () => {
     const id = localStorage.getItem("elasticLensActiveConnection");
     return id ? {"X-Elastic-Lens-Connection": id} : {};
@@ -27,13 +28,52 @@
       provider: $("agentProvider").value,
       model: $("agentModel").value.trim(),
       api_key: $("agentApiKey").value,
-      base_url: $("agentBaseUrl").value.trim()
     };
   }
   function providerChanged() {
     const provider = providers.find(item => item.id === $("agentProvider").value);
-    if (provider && provider.base_url && !$("agentBaseUrl").dataset.edited) $("agentBaseUrl").value = provider.base_url;
     $("agentApiKey").placeholder = provider?.id === "ollama" ? "Not required for local Ollama" : "Paste your provider API key";
+    $("agentApiKey").required = provider?.id !== "ollama";
+    $("agentModel").innerHTML = '<option value="">Use provider default model</option>';
+    $("agentModel").value = "";
+    $("agentModel").disabled = true;
+    $("agentModelsHint").textContent = provider?.id === "ollama"
+      ? "Loading models installed in your local Ollama instance…"
+      : "Enter your API key to load the models available to your account.";
+    if (provider?.id === "ollama") loadModels();
+  }
+  async function loadModels() {
+    const provider = $("agentProvider").value;
+    const button = $("loadAgentModels");
+    button.disabled = true;
+    button.textContent = "Loading…";
+    try {
+      const result = await request("/api/agent/models", {
+        method: "POST",
+        body: JSON.stringify({provider, api_key: $("agentApiKey").value})
+      });
+      const select = $("agentModel");
+      const previous = select.dataset.selected || "";
+      select.innerHTML = '<option value="">Use provider default model</option>' +
+        (result.models || []).map(model => {
+          const option = document.createElement("option");
+          option.value = model;
+          option.textContent = model;
+          return option.outerHTML;
+        }).join("");
+      select.disabled = false;
+      select.value = (result.models || []).includes(previous) ? previous : "";
+      $("agentModelsHint").textContent = result.models?.length
+        ? `${result.models.length} models available. Leave this blank to use the provider default (${result.default_model}).`
+        : `No models were returned. You can still use the provider default: ${result.default_model}.`;
+    } catch (error) {
+      $("agentModelsHint").textContent = error.message;
+      $("agentModel").disabled = false;
+      $("agentModel").innerHTML = '<option value="">Use provider default model</option>';
+    } finally {
+      button.disabled = false;
+      button.textContent = "Load models";
+    }
   }
   async function loadSettings() {
     const data = await request("/api/agent/providers");
@@ -42,19 +82,19 @@
     $("agentProvider").innerHTML = providers.map(item => `<option value="${item.id}">${item.name}</option>`).join("");
     if (config.configured) {
       $("agentProvider").value = config.provider;
-      $("agentModel").value = config.model || "";
-      $("agentBaseUrl").dataset.edited = "";
-      $("agentBaseUrl").value = config.base_url || providers.find(item => item.id === config.provider)?.base_url || "";
+      $("agentApiKey").value = "";
       $("agentProviderStatus").textContent = `${providers.find(item => item.id === config.provider)?.name || config.provider} · ${config.model}${config.has_api_key ? " · key saved" : ""}`;
       $("agentSettings").classList.add("hidden");
     } else {
       $("agentProviderStatus").textContent = "AI provider not configured";
       $("agentSettings").classList.remove("hidden");
-      $("agentModel").value = "";
       $("agentApiKey").value = "";
-      $("agentBaseUrl").dataset.edited = "";
     }
     providerChanged();
+    if (config.configured) {
+      $("agentModel").dataset.selected = config.model || "";
+      await loadModels();
+    }
   }
   function addMessage(role, content) {
     const empty = $("agentMessages").querySelector(".agent-welcome");
@@ -79,14 +119,16 @@
   });
   $("closeAgentButton").addEventListener("click", () => dialog.close());
   $("agentSettingsButton").addEventListener("click", () => $("agentSettings").classList.toggle("hidden"));
-  $("agentProvider").addEventListener("change", () => {
-    $("agentBaseUrl").dataset.edited = "";
-    providerChanged();
+  $("agentProvider").addEventListener("change", providerChanged);
+  $("agentApiKey").addEventListener("input", () => {
+    clearTimeout(modelTimer);
+    if ($("agentProvider").value === "ollama") return;
+    $("agentModelsHint").textContent = "Loading models when you finish entering the API key…";
+    modelTimer = setTimeout(loadModels, 700);
   });
-  $("agentBaseUrl").addEventListener("input", () => $("agentBaseUrl").dataset.edited = "1");
+  $("loadAgentModels").addEventListener("click", loadModels);
   $("testAgentProvider").addEventListener("click", async () => {
     const payload = selectedPayload();
-    if (!payload.model) return settingsMessage("Enter a model ID first.", true);
     const button = $("testAgentProvider");
     button.disabled = true; button.textContent = "Testing…";
     try {
@@ -97,7 +139,6 @@
   });
   $("saveAgentConfig").addEventListener("click", async () => {
     const payload = selectedPayload();
-    if (!payload.model) return settingsMessage("Enter a model ID.", true);
     const button = $("saveAgentConfig");
     button.disabled = true; button.textContent = "Saving…";
     try {
@@ -105,7 +146,7 @@
       $("agentApiKey").value = "";
       const provider = providers.find(item => item.id === config.provider);
       $("agentProviderStatus").textContent = `${provider?.name || config.provider} · ${config.model}${config.has_api_key ? " · key saved" : ""}`;
-      settingsMessage("Provider settings saved. Your API key is encrypted at rest.");
+      settingsMessage(`Provider settings saved. ${config.model} will be used. Your API key is encrypted at rest.`);
     } catch (error) { settingsMessage(error.message, true); }
     finally { button.disabled = false; button.textContent = "Save provider"; }
   });
