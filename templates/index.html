@@ -125,7 +125,7 @@
         <label>Password<input id="connectionPassword" type="password" autocomplete="new-password"></label>
       </div>
       <div class="connection-test-row"><button id="testNewConnectionButton" type="button" class="secondary">Test connection</button><span id="connectionTestResult" role="status"></span></div>
-      <p class="muted">Credentials are encrypted before storage. Local installations generate a persistent key automatically; deployments can provide ELASTIC_LENS_ENCRYPTION_KEY.</p>
+      <p class="muted">Credentials are encrypted before storage. If authenticated connection saving reports a key-configuration error, configure ELASTIC_LENS_ENCRYPTION_KEY.</p>
       <p id="connectionError" class="error"></p>
       <div class="dialog-actions"><button type="submit" formnovalidate value="cancel" class="secondary">Cancel</button><button id="saveConnectionButton" value="default">Save connection</button></div>
     </form>
