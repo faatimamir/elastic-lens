@@ -107,13 +107,15 @@ The aggregation builder supports terms distributions, date histograms, numeric s
 
 Save multiple Elasticsearch connection profiles and switch the active cluster from the sidebar. Authenticated profiles are encrypted in the local SQLite database.
 
-Before saving API-key or username/password profiles, generate a persistent encryption key:
+Authenticated connection profiles are encrypted before they are stored. By default, Elastic Lens automatically creates a persistent key at `./data/elastic-lens.key` (beside the SQLite database) the first time an authenticated profile is saved. You do not need to configure a key manually for a local installation.
+
+For managed deployments, you can provide your own Fernet key through `ELASTIC_LENS_ENCRYPTION_KEY`:
 
 ```bash
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Set the generated value as `ELASTIC_LENS_ENCRYPTION_KEY` in your private environment. Back it up securely with the SQLite database. If the key is lost or changed, saved credentials cannot be decrypted.
+Keep the key private and persistent. Back up `elastic-lens.key` together with the SQLite database, or back up your configured environment key. Losing or changing the key makes previously saved credentials unreadable.
 
 ## Requirements and compatibility
 
