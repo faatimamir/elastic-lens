@@ -32,3 +32,5 @@
 .agent-chat-form button{padding:11px 16px}
 .agent-safety-note{margin:9px 0 0;color:#8a958e;font-size:9px}
 @media(max-width:560px){.header-actions{gap:5px}.agent-launch{padding:9px 10px;font-size:11px}.agent-shell{padding:16px;min-height:500px}.agent-settings{grid-template-columns:1fr}.agent-settings-actions,#agentSettingsMessage,.agent-hint{grid-column:1}.agent-message{max-width:96%}}
+
+.agent-model-picker{grid-column:1/-1;display:grid;gap:6px}.agent-model-picker>label{font-size:11px}.agent-model-picker select{width:100%;margin-top:0;padding:9px;border:1px solid var(--line);border-radius:7px;background:#fff;font:inherit;font-size:12px}.agent-model-actions{display:flex;align-items:center;gap:10px}.agent-model-actions button{padding:7px 10px;font-size:10px}.agent-model-actions small{color:var(--muted);font-size:10px;line-height:1.4}
