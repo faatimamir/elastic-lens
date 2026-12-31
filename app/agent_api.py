@@ -52,8 +52,9 @@ class ChatPayload(BaseModel):
 
 
 def _db() -> sqlite3.Connection:
-    db = sqlite3.connect(database_path(), timeout=10)
+    db = sqlite3.connect(database_path(), timeout=30)
     db.row_factory = sqlite3.Row
+    db.execute("PRAGMA busy_timeout=30000")
     db.execute("""CREATE TABLE IF NOT EXISTS agent_config (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         provider TEXT NOT NULL,
