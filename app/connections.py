@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import uuid
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -13,17 +14,68 @@ from cryptography.fernet import Fernet, InvalidToken
 from app.storage import database_path
 
 
-def _fernet() -> Fernet:
-    key = os.getenv("ELASTIC_LENS_ENCRYPTION_KEY", "").strip()
-    if not key:
-        raise RuntimeError(
-            "Set ELASTIC_LENS_ENCRYPTION_KEY before saving connection credentials. "
-            "Generate one with: python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\""
-        )
+def _persistent_key_path() -> Path:
+    """Keep the generated key beside the local database so it survives restarts."""
+    return database_path().with_name("elastic-lens.key")
+
+
+def _load_or_create_key() -> bytes:
+    """Load the configured key or create a private, persistent local key.
+
+    An explicit environment key takes precedence for deployments that manage
+    secrets centrally. Local installations get an automatically generated key
+    stored beside their SQLite database, avoiding a setup-time configuration
+    failure while keeping credentials encrypted across application restarts.
+    """
+    configured = os.getenv("ELASTIC_LENS_ENCRYPTION_KEY", "").strip()
+    if configured:
+        try:
+            return configured.encode("ascii")
+        except UnicodeEncodeError as error:
+            raise RuntimeError(
+                "ELASTIC_LENS_ENCRYPTION_KEY must be a valid Fernet key"
+            ) from error
+
+    key_path = _persistent_key_path()
     try:
-        return Fernet(key.encode("ascii"))
-    except (ValueError, UnicodeEncodeError) as error:
-        raise RuntimeError("ELASTIC_LENS_ENCRYPTION_KEY is not a valid Fernet key") from error
+        # Exclusive creation prevents concurrent workers from overwriting each
+        # other's key during the first application startup.
+        with key_path.open("xb") as key_file:
+            key = Fernet.generate_key()
+            key_file.write(key)
+            key_file.flush()
+            os.fsync(key_file.fileno())
+        try:
+            os.chmod(key_path, 0o600)
+        except OSError:
+            # Windows does not support POSIX permission bits in the same way.
+            pass
+        return key
+    except FileExistsError:
+        try:
+            return key_path.read_bytes().strip()
+        except OSError as error:
+            raise RuntimeError(
+                "Could not read the local Elastic Lens encryption key"
+            ) from error
+    except OSError as error:
+        raise RuntimeError(
+            "Could not create the local Elastic Lens encryption key. "
+            "Set ELASTIC_LENS_ENCRYPTION_KEY to a persistent Fernet key."
+        ) from error
+
+
+def _fernet() -> Fernet:
+    key = _load_or_create_key()
+    try:
+        return Fernet(key)
+    except (TypeError, ValueError) as error:
+        raise RuntimeError(
+            "The Elastic Lens encryption key is invalid. Set "
+            "ELASTIC_LENS_ENCRYPTION_KEY to a valid Fernet key, or remove "
+            "the invalid local elastic-lens.key file and restart if no "
+            "credentials have been saved with it."
+        ) from error
 
 
 def _connect() -> sqlite3.Connection:
