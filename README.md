@@ -52,6 +52,8 @@ By default, Elastic Lens connects to Elasticsearch at `http://localhost:9200`. C
 
 If the default dashboard port is already occupied, the CLI tries the next available port and prints the address to open.
 
+To add another cluster, choose **Add connection** in the dashboard. You can enter the details manually or import a dotenv-style file using **Import .env configuration**. The importer recognizes `ELASTICSEARCH_URL` (also `ELASTICSEARCH_HOSTS`, `ELASTICSEARCH_NODE`, and `ES_URL`), `ELASTICSEARCH_API_KEY`, `ELASTICSEARCH_USERNAME` / `ELASTICSEARCH_USER`, and `ELASTICSEARCH_PASSWORD`. It reads the file locally in your browser, previews the detected settings in the connection form, and never executes or uploads the original file. Review the fields and use **Test connection** before saving.
+
 ### 3. Install only the Python library
 
 If you don't need the web dashboard, install the core package:
