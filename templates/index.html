@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Elastic Lens</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css">\n  <link rel="stylesheet" href="/static/agent.css">
 </head>
 <body>
   <aside class="sidebar">
@@ -27,7 +27,7 @@
   <main>
     <header>
       <div><p class="eyebrow" id="pageEyebrow">CLUSTER OVERVIEW</p><h1 id="pageTitle">Dashboard</h1><p id="pageSubtitle">Your Elasticsearch data at a glance.</p></div>
-      <button id="refreshButton" class="secondary">↻ Refresh</button>
+      <div class="header-actions"><button id="openAgentButton" type="button" class="agent-launch">✦ AI Agent</button><button id="refreshButton" class="secondary">↻ Refresh</button></div>
     </header>
 
     <section id="dashboardView">
@@ -130,7 +130,25 @@
       <div class="dialog-actions"><button type="submit" formnovalidate value="cancel" class="secondary">Cancel</button><button id="saveConnectionButton" value="default">Save connection</button></div>
     </form>
   </dialog>
+  <dialog id="agentDialog" class="agent-dialog">
+    <section class="agent-shell">
+      <div class="dialog-head"><div><p class="eyebrow">ELASTIC LENS AI</p><h2>Cluster assistant</h2><p class="muted">Ask questions about your Elasticsearch data.</p></div><button id="closeAgentButton" type="button" class="icon-button" aria-label="Close AI agent">×</button></div>
+      <div class="agent-toolbar"><span id="agentProviderStatus">AI provider not configured</span><button id="agentSettingsButton" type="button" class="secondary">Provider settings</button></div>
+      <div id="agentSettings" class="agent-settings hidden">
+        <label>Provider<select id="agentProvider"></select></label>
+        <label>Model ID<input id="agentModel" placeholder="e.g. gpt-4.1-mini or claude-sonnet-4-5" required></label>
+        <label>API key<input id="agentApiKey" type="password" autocomplete="new-password" placeholder="Paste your provider API key"></label>
+        <label>API base URL <span>(optional for listed providers)</span><input id="agentBaseUrl" type="url" placeholder="Provider default"></label>
+        <p class="agent-hint">Your key is encrypted in the local Elastic Lens database and is never returned to the browser. Ollama can run locally without a key. OpenCode gateways can be configured with their API URL and key.</p>
+        <div class="agent-settings-actions"><button id="testAgentProvider" type="button" class="secondary">Test provider</button><button id="saveAgentConfig" type="button">Save provider</button></div>
+        <p id="agentSettingsMessage" role="status"></p>
+      </div>
+      <div id="agentMessages" class="agent-messages"><div class="agent-welcome"><strong>What would you like to investigate?</strong><p>Try “Check cluster health” or “Which index is using the most storage?”</p></div></div>
+      <form id="agentChatForm" class="agent-chat-form"><textarea id="agentMessage" rows="2" maxlength="12000" placeholder="Ask about your Elasticsearch cluster…" required></textarea><button id="sendAgentMessage" type="submit">Send</button></form>
+      <p class="agent-safety-note">Read-only agent · It can inspect cluster health, indices, mappings and documents. It cannot modify or delete data.</p>
+    </section>
+  </dialog>
   <div id="toast" class="toast"></div>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js"></script>\n  <script src="/static/agent.js"></script>
 </body>
 </html>

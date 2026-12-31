@@ -627,3 +627,7 @@ from app.document_api import router as document_router
 
 app.include_router(aggregation_router)
 app.include_router(document_router)
+
+from app.agent_api import router as agent_router
+
+app.include_router(agent_router)
