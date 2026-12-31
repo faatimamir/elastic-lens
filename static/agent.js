@@ -44,7 +44,7 @@
       $("agentProvider").value = config.provider;
       $("agentModel").value = config.model || "";
       $("agentBaseUrl").dataset.edited = "";
-      $("agentBaseUrl").value = providers.find(item => item.id === config.provider)?.base_url || "";
+      $("agentBaseUrl").value = config.base_url || providers.find(item => item.id === config.provider)?.base_url || "";
       $("agentProviderStatus").textContent = `${providers.find(item => item.id === config.provider)?.name || config.provider} · ${config.model}${config.has_api_key ? " · key saved" : ""}`;
       $("agentSettings").classList.add("hidden");
     } else {
