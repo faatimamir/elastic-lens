@@ -136,10 +136,9 @@
       <div class="agent-toolbar"><span id="agentProviderStatus">AI provider not configured</span><button id="agentSettingsButton" type="button" class="secondary">Provider settings</button></div>
       <div id="agentSettings" class="agent-settings hidden">
         <label>Provider<select id="agentProvider"></select></label>
-        <label>Model ID<input id="agentModel" placeholder="e.g. gpt-4.1-mini or claude-sonnet-4-5" required></label>
         <label>API key<input id="agentApiKey" type="password" autocomplete="new-password" placeholder="Paste your provider API key"></label>
-        <label>API base URL <span>(optional for listed providers)</span><input id="agentBaseUrl" type="url" placeholder="Provider default"></label>
-        <p class="agent-hint">Your key is encrypted in the local Elastic Lens database and is never returned to the browser. Ollama can run locally without a key. OpenCode gateways can be configured with their API URL and key.</p>
+        <div class="agent-model-picker"><label for="agentModel">Model <span>(optional)</span></label><select id="agentModel" disabled><option value="">Use provider default model</option></select><div class="agent-model-actions"><button id="loadAgentModels" type="button" class="secondary">Load models</button><small id="agentModelsHint">Enter your API key to load available models.</small></div></div>
+        <p class="agent-hint">Choose a provider and API key. Elastic Lens discovers models from that provider and selects its default model if you leave Model blank. API keys are encrypted in the local database. Ollama uses models installed on your machine.</p>
         <div class="agent-settings-actions"><button id="testAgentProvider" type="button" class="secondary">Test provider</button><button id="saveAgentConfig" type="button">Save provider</button></div>
         <p id="agentSettingsMessage" role="status"></p>
       </div>
