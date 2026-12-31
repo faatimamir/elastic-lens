@@ -355,6 +355,73 @@ $('addConnectionButton').onclick=()=>{
   $('connectionBasicWrap').classList.add('hidden');
   $('connectionDialog').showModal();
 };
+// Import only recognized Elasticsearch settings from a dotenv-style file.
+// Values are parsed as text; the file is never executed or uploaded.
+function parseElasticEnv(source){
+  const values={};
+  for(const rawLine of source.split(/\\r?\\n/)){
+    const line=rawLine.trim();
+    if(!line||line.startsWith('#'))continue;
+    const match=line.match(/^(?:export\\s+)?([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)$/);
+    if(!match)continue;
+    let value=match[2].trim();
+    if((value.startsWith('"')&&value.endsWith('"'))||(value.startsWith("'")&&value.endsWith("'"))){
+      value=value.slice(1,-1);
+      if(match[2].trim().startsWith('"')){try{value=JSON.parse('"'+value.replace(/\\\\/g,'\\\\\\\\').replace(/"/g,'\\\\"')+'"')}catch(_){}}
+    }else{
+      value=value.replace(/\\s+#.*$/,'').trim();
+    }
+    values[match[1].toUpperCase()]=value;
+  }
+  const first=(keys)=>{for(const key of keys){if(values[key])return values[key]}return ''};
+  let url=first(['ELASTICSEARCH_URL','ELASTICSEARCH_HOSTS','ELASTICSEARCH_ENDPOINT','ES_URL','ELASTIC_URL','OPENSEARCH_URL']);
+  if(url.startsWith('[')){try{const parsed=JSON.parse(url);if(Array.isArray(parsed))url=parsed[0]||''}catch(_){}}
+  url=url.split(/[;,]/)[0].trim();
+  const apiKey=first(['ELASTICSEARCH_API_KEY','ELASTICSEARCH_APIKEY','ES_API_KEY','ELASTIC_API_KEY']);
+  const username=first(['ELASTICSEARCH_USERNAME','ELASTICSEARCH_USER','ES_USERNAME','ES_USER','ELASTIC_USER']);
+  const password=first(['ELASTICSEARCH_PASSWORD','ES_PASSWORD','ELASTIC_PASSWORD']);
+  if(!url)throw new Error('No Elasticsearch URL found. Add ELASTICSEARCH_URL or ES_URL to the file.');
+  try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error();}catch(_){throw new Error('The detected Elasticsearch URL is invalid. Use an http:// or https:// URL.')}
+  if(apiKey)return {url,auth:'api_key',apiKey};
+  if(username||password){
+    if(!username||!password)throw new Error('Both Elasticsearch username and password are required for basic authentication.');
+    return {url,auth:'basic',username,password};
+  }
+  return {url,auth:'none'};
+}
+$('toggleEnvImport').onclick=()=>{
+  $('envImportPanel').classList.toggle('hidden');
+  $('envImportError').textContent='';
+};
+$('parseEnvButton').onclick=async()=>{
+  const file=$('envFileInput').files[0];
+  let source=$('envTextInput').value;
+  try{
+    if(file)source=await file.text();
+    if(!source.trim())throw new Error('Choose a .env file or paste its contents first.');
+    const detected=parseElasticEnv(source);
+    $('connectionUrl').value=detected.url;
+    $('connectionAuth').value=detected.auth;
+    $('connectionApiKey').value=detected.apiKey||'';
+    $('connectionUsername').value=detected.username||'';
+    $('connectionPassword').value=detected.password||'';
+    $('connectionApiKeyWrap').classList.toggle('hidden',detected.auth!=='api_key');
+    $('connectionBasicWrap').classList.toggle('hidden',detected.auth!=='basic');
+    if(!$('connectionName').value.trim()){
+      const filename=file?.name?.replace(/^\\.env(?:[.-]?)/i,'').replace(/\\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
+      $('connectionName').value=filename?filename.replace(/\\b\\w/g,c=>c.toUpperCase()):'Imported cluster';
+    }
+    $('envImportError').textContent='';
+    $('envImportPanel').classList.add('hidden');
+    toast('Elasticsearch settings detected. Review them before saving.');
+  }catch(error){$('envImportError').textContent=error.message}
+};
+$('envFileInput').onchange=async()=>{
+  const file=$('envFileInput').files[0];
+  if(!file)return;
+  try{$('envTextInput').value=await file.text();$('envImportError').textContent='';}
+  catch(error){$('envImportError').textContent='Could not read this file.'}
+};
 $('connectionAuth').onchange=()=>{
   const auth=$('connectionAuth').value;
   $('connectionApiKeyWrap').classList.toggle('hidden',auth!=='api_key');
