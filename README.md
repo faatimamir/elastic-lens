@@ -121,17 +121,71 @@ Keep the key private and persistent. Back up `elastic-lens.key` together with th
 
 ### BYOK AI agent
 
-Open **AI Agent** in the dashboard to ask questions about the currently selected Elasticsearch cluster. Choose a provider, enter its model ID and API key, optionally set a custom API base URL, test the credentials, and save. Supported provider presets include OpenAI, Claude (Anthropic), Google Gemini, Mistral, OpenRouter, DeepSeek, Groq, xAI, Together AI, Fireworks AI, Cerebras, OpenCode-compatible gateways, and local Ollama. The custom OpenAI-compatible option can connect other compatible gateways and inference services.
+Elastic Lens includes an AI chat assistant in the browser dashboard. Open the dashboard and select **✦ AI Agent** in the top-right corner. The assistant can investigate the currently selected Elasticsearch cluster using a small, allow-listed set of read-only tools.
 
-Provider API keys are encrypted in the local SQLite database using the same persistent Fernet key as saved Elasticsearch credentials. Keys are never returned by the configuration API. Ollama can be used locally without a key. Model IDs are entered manually because model availability and naming depend on each provider and account.
+#### Configure your own provider
 
-The first agent version is intentionally read-only. It can inspect cluster health, list indices, read mappings, count documents, inspect index statistics, and run limited document searches. It cannot create, update, or delete indices or documents, or change cluster settings. Prompts and any retrieved Elasticsearch content sent to the agent are processed by the selected AI provider; review that provider's data handling terms before using sensitive cluster data.
+1. Open **AI Agent** and select **Provider settings**.
+2. Choose an AI provider.
+3. Enter the model ID supported by your provider account.
+4. Paste your API key. Ollama is local and does not require a key.
+5. If you're using a custom gateway, enter its API base URL.
+6. Select **Test provider**, then **Save provider**.
 
-Install the dashboard extra to use the agent:
+The model ID is entered manually. Provider model names and availability can change, and Elastic Lens does not currently fetch a live model catalogue.
+
+#### Supported providers
+
+| Provider | Connection |
+|---|---|
+| OpenAI | Built-in endpoint |
+| Claude (Anthropic) | Native Anthropic Messages API |
+| Google Gemini | Gemini generateContent API |
+| Mistral | OpenAI-compatible API |
+| OpenRouter | OpenAI-compatible API |
+| DeepSeek | OpenAI-compatible API |
+| Groq | OpenAI-compatible API |
+| xAI | OpenAI-compatible API |
+| Together AI | OpenAI-compatible API |
+| Fireworks AI | OpenAI-compatible API |
+| Cerebras | OpenAI-compatible API |
+| OpenCode gateway | Enter the gateway's compatible API base URL |
+| Ollama | Local OpenAI-compatible endpoint; no API key required |
+| Custom endpoint | Any compatible OpenAI Chat Completions endpoint |
+
+For OpenCode or another gateway, use the API base URL supplied by that service and a model identifier accepted by that endpoint. Compatibility depends on the gateway exposing the OpenAI Chat Completions interface. The custom endpoint option is intended for other services that implement the same interface.
+
+#### What the agent can do
+
+The first version is read-only. It can:
+- Check cluster health and node/shard status.
+- List indices visible to Elastic Lens.
+- Inspect an index mapping.
+- Count documents in an index.
+- Review index document, storage, indexing, and search statistics.
+- Run a bounded document search and inspect a small result set.
+
+The agent cannot create, update, or delete indices or documents, run write operations, or change cluster settings. The tool allow-list and server-side validation enforce these limits; do not treat the model itself as a security boundary.
+
+#### Key storage and data handling
+
+- Provider API keys are encrypted before they are stored in the local SQLite database. Elastic Lens uses the same persistent Fernet encryption key as saved Elasticsearch connection credentials.
+- The configuration API returns whether a key is saved, but never returns the key itself.
+- A saved key is reused when you update settings for the same provider and leave the key field blank. Enter a new key to rotate it.
+- Removing the provider configuration deletes the saved agent configuration.
+- Prompts and relevant Elasticsearch results are sent to the provider you selected so it can generate responses. They are not processed solely on your machine unless you use a local model such as Ollama.
+- Review your provider's retention, privacy, and data-use terms before sending confidential or regulated data. Access to the dashboard should be restricted to trusted users; Elastic Lens does not include built-in user authentication or role-based access control.
+
+The encryption key must remain stable across restarts. For a local installation, Elastic Lens creates `./data/elastic-lens.key` when needed. For managed deployments, set `ELASTIC_LENS_ENCRYPTION_KEY` and keep it private and persistent. Losing or changing the key can make saved Elasticsearch credentials and the saved AI provider key unreadable.
+
+The AI agent is included with the dashboard extra:
 
 ```bash
 pip install "elastic-lens[dashboard]"
+elastic-lens serve
 ```
+
+The agent is available in the dashboard UI; its API routes are documented in the running application's Swagger UI at `/docs` under **AI agent**.
 
 ## Requirements and compatibility
 
