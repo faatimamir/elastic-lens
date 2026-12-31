@@ -81,7 +81,7 @@ def _config() -> dict[str, Any] | None:
 def _public(config: dict[str, Any] | None) -> dict[str, Any]:
     if not config:
         return {"configured": False, "provider": None, "model": None, "has_api_key": False}
-    return {"configured": True, "provider": config["provider"], "model": config["model"], "has_api_key": bool(config["api_key"])}
+    return {"configured": True, "provider": config["provider"], "model": config["model"], "base_url": config["base_url"], "has_api_key": bool(config["api_key"])}
 
 
 def _base_url(provider: str, value: str) -> str:
