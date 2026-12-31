@@ -79,9 +79,12 @@ def _fernet() -> Fernet:
 
 
 def _connect() -> sqlite3.Connection:
-    db = sqlite3.connect(database_path(), timeout=10)
+    # Avoid changing journal mode on every request: that PRAGMA needs an
+    # exclusive lock and can race when the dashboard issues parallel requests.
+    # SQLite's busy timeout lets concurrent readers/writers wait for the lock.
+    db = sqlite3.connect(database_path(), timeout=30)
     db.row_factory = sqlite3.Row
-    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA busy_timeout=30000")
     db.execute(
         """CREATE TABLE IF NOT EXISTS connections (
             id TEXT PRIMARY KEY,
