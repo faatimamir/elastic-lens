@@ -50,7 +50,8 @@ def test_connection_settings(payload: ConnectionPayload) -> dict[str, Any]:
 
     client = None
     try:
-        client = Elasticsearch(payload.url, **options)
+        url = connections._validate_url(payload.url)
+        client = Elasticsearch(url, **options)
         info = client.info()
         return {
             "connected": True,
