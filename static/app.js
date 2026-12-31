@@ -426,6 +426,19 @@ $('connectionAuth').onchange=()=>{
   $('connectionApiKeyWrap').classList.toggle('hidden',auth!=='api_key');
   $('connectionBasicWrap').classList.toggle('hidden',auth!=='basic');
 };
+$('testNewConnectionButton').onclick=async()=>{
+  const auth=$('connectionAuth').value;
+  const payload={name:$('connectionName').value.trim()||'Connection test',url:$('connectionUrl').value.trim(),auth_type:auth};
+  if(auth==='api_key')payload.api_key=$('connectionApiKey').value;
+  if(auth==='basic'){payload.username=$('connectionUsername').value;payload.password=$('connectionPassword').value}
+  const result=$('connectionTestResult');
+  result.textContent='Testing…';result.className='';
+  try{
+    const tested=await api('/api/connections/test',{method:'POST',body:JSON.stringify(payload)});
+    result.textContent='Connected to '+(tested.cluster||'Elasticsearch')+(tested.version?' · v'+tested.version:'');
+    result.className='success';
+  }catch(error){result.textContent=error.message;result.className='error'}
+};
 $('connectionForm').onsubmit=async event=>{
   event.preventDefault();
   const auth=$('connectionAuth').value;
