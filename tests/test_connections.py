@@ -43,9 +43,38 @@ def test_connection_url_rejects_embedded_credentials(connection_store):
         )
 
 
-def test_authenticated_connection_requires_encryption_key(tmp_path, monkeypatch):
-    monkeypatch.setattr(connections, "database_path", lambda: tmp_path / "connections.sqlite3")
+def test_authenticated_connection_requires_encryption_key(connection_store, monkeypatch):
     monkeypatch.delenv("ELASTIC_LENS_ENCRYPTION_KEY", raising=False)
 
-    with pytest.raises(RuntimeError, match="ELASTIC_LENS_ENCRYPTION_KEY"):
-        connections.create_connection("Prod", "https://es.example.com", "api_key", "secret")
+    profile = connections.create_connection(
+        "Production",
+        "https://es.example.com:9200",
+        "api_key",
+        "secret-api-key",
+    )
+    key_path = connection_store.with_name("elastic-lens.key")
+
+    assert key_path.exists()
+    assert len(key_path.read_bytes()) > 0
+    assert connections.get_connection(profile["id"])["secret"] == "secret-api-key"
+
+    # A subsequent process/startup uses the same persisted key.
+    monkeypatch.delenv("ELASTIC_LENS_ENCRYPTION_KEY", raising=False)
+    assert connections.get_connection(profile["id"])["secret"] == "secret-api-key"
+
+
+def test_explicit_encryption_key_takes_precedence(tmp_path, monkeypatch):
+    monkeypatch.setattr(connections, "database_path", lambda: tmp_path / "connections.sqlite3")
+    key = Fernet.generate_key()
+    monkeypatch.setenv("ELASTIC_LENS_ENCRYPTION_KEY", key.decode())
+
+    assert connections._fernet().encrypt(b"works")
+    assert not (tmp_path / "elastic-lens.key").exists()
+
+
+def test_invalid_encryption_key_fails_with_actionable_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(connections, "database_path", lambda: tmp_path / "connections.sqlite3")
+    monkeypatch.setenv("ELASTIC_LENS_ENCRYPTION_KEY", "not-a-fernet-key")
+
+    with pytest.raises(RuntimeError, match="encryption key is invalid"):
+        connections._fernet()
