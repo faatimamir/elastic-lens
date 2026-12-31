@@ -42,3 +42,39 @@ def test_connection_header_is_request_scoped(monkeypatch):
 
     assert selected.json()["cluster"] == "profile-a"
     assert default.json()["cluster"] == "default-cluster"
+
+
+def test_connection_settings_checks_credentials_without_saving(monkeypatch):
+    class FakeClient:
+        def __init__(self, url, **options):
+            assert url == "https://qa.example.com:9200"
+            assert options["basic_auth"] == ("elastic", "secret")
+
+        def info(self):
+            return {"cluster_name": "qa-cluster", "version": {"number": "9.1.0"}}
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("app.connections_api.Elasticsearch", FakeClient)
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/connections/test",
+            json={
+                "name": "QA cluster",
+                "url": "https://qa.example.com:9200",
+                "auth_type": "basic",
+                "username": "elastic",
+                "password": "secret",
+            },
+        )
+        profiles = client.get("/api/connections")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "connected": True,
+        "cluster": "qa-cluster",
+        "version": "9.1.0",
+    }
+    assert profiles.json() == []
