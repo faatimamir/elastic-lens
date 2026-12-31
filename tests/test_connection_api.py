@@ -44,7 +44,8 @@ def test_connection_header_is_request_scoped(monkeypatch):
     assert default.json()["cluster"] == "default-cluster"
 
 
-def test_connection_settings_checks_credentials_without_saving(monkeypatch):
+def test_connection_settings_checks_credentials_without_saving(tmp_path, monkeypatch):
+    monkeypatch.setattr(connections, "database_path", lambda: tmp_path / "connections.sqlite3")
     class FakeClient:
         def __init__(self, url, **options):
             assert url == "https://qa.example.com:9200"
