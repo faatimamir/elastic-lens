@@ -11,9 +11,8 @@ def test_agent_provider_config_encrypts_key_and_never_returns_it(tmp_path, monke
     with TestClient(main.app) as client:
         saved = client.put("/api/agent/config", json={
             "provider": "openai",
-            "model": "gpt-4.1-mini",
+            "model": "",
             "api_key": "private-test-key",
-            "base_url": "",
         })
         current = client.get("/api/agent/providers")
 
@@ -31,9 +30,8 @@ def test_agent_requires_key_for_cloud_provider(tmp_path, monkeypatch):
     with TestClient(main.app) as client:
         response = client.put("/api/agent/config", json={
             "provider": "mistral",
-            "model": "mistral-small-latest",
+            "model": "",
             "api_key": "",
-            "base_url": "",
         })
 
     assert response.status_code == 400
@@ -65,3 +63,36 @@ def test_agent_chat_uses_read_only_tools_and_returns_final_answer(tmp_path, monk
 
     assert response.status_code == 200
     assert response.json()["answer"] == "Your cluster is green with 3 nodes."
+
+
+def test_optional_model_uses_provider_default(tmp_path, monkeypatch):
+    monkeypatch.setattr(agent_api, "database_path", lambda: tmp_path / "elastic-lens.sqlite3")
+    monkeypatch.setenv("ELASTIC_LENS_ENCRYPTION_KEY", Fernet.generate_key().decode())
+
+    with TestClient(main.app) as client:
+        response = client.put("/api/agent/config", json={
+            "provider": "openai",
+            "api_key": "private-test-key",
+        })
+
+    assert response.status_code == 200
+    assert response.json()["model"] == agent_api.PROVIDER_MAP["openai"]["default_model"]
+
+
+def test_model_catalogue_uses_provider_endpoint_and_key(monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"data": [{"id": "gpt-test"}, {"id": "gpt-fast"}]}
+
+    calls = {}
+    def fake_get(url, **kwargs):
+        calls["url"] = url
+        calls.update(kwargs)
+        return Response()
+
+    monkeypatch.setattr(agent_api.httpx, "get", fake_get)
+    assert agent_api._fetch_models("openai", "secret-key") == ["gpt-fast", "gpt-test"]
+    assert calls["url"] == "https://api.openai.com/v1/models"
+    assert calls["headers"]["Authorization"] == "Bearer secret-key"

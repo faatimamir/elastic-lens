@@ -6,7 +6,6 @@ import json
 import re
 import sqlite3
 from typing import Any
-from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -20,20 +19,18 @@ from app.storage import database_path
 router = APIRouter(prefix="/api/agent", tags=["AI agent"])
 
 PROVIDERS = [
-    {"id": "openai", "name": "OpenAI", "base_url": "https://api.openai.com/v1", "protocol": "openai"},
-    {"id": "anthropic", "name": "Claude (Anthropic)", "base_url": "https://api.anthropic.com", "protocol": "anthropic"},
-    {"id": "gemini", "name": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com", "protocol": "gemini"},
-    {"id": "mistral", "name": "Mistral", "base_url": "https://api.mistral.ai/v1", "protocol": "openai"},
-    {"id": "openrouter", "name": "OpenRouter", "base_url": "https://openrouter.ai/api/v1", "protocol": "openai"},
-    {"id": "deepseek", "name": "DeepSeek", "base_url": "https://api.deepseek.com/v1", "protocol": "openai"},
-    {"id": "groq", "name": "Groq", "base_url": "https://api.groq.com/openai/v1", "protocol": "openai"},
-    {"id": "xai", "name": "xAI", "base_url": "https://api.x.ai/v1", "protocol": "openai"},
-    {"id": "together", "name": "Together AI", "base_url": "https://api.together.xyz/v1", "protocol": "openai"},
-    {"id": "fireworks", "name": "Fireworks AI", "base_url": "https://api.fireworks.ai/inference/v1", "protocol": "openai"},
-    {"id": "cerebras", "name": "Cerebras", "base_url": "https://api.cerebras.ai/v1", "protocol": "openai"},
-    {"id": "opencode", "name": "OpenCode / OpenCode Gateway", "base_url": "", "protocol": "openai"},
-    {"id": "ollama", "name": "Ollama (local)", "base_url": "http://localhost:11434/v1", "protocol": "openai"},
-    {"id": "custom", "name": "Custom OpenAI-compatible API", "base_url": "", "protocol": "openai"},
+    {"id": "openai", "name": "OpenAI", "base_url": "https://api.openai.com/v1", "protocol": "openai", "default_model": "gpt-4.1-mini"},
+    {"id": "anthropic", "name": "Claude (Anthropic)", "base_url": "https://api.anthropic.com", "protocol": "anthropic", "default_model": "claude-sonnet-4-5"},
+    {"id": "gemini", "name": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com", "protocol": "gemini", "default_model": "gemini-2.5-flash"},
+    {"id": "mistral", "name": "Mistral", "base_url": "https://api.mistral.ai/v1", "protocol": "openai", "default_model": "mistral-small-latest"},
+    {"id": "openrouter", "name": "OpenRouter", "base_url": "https://openrouter.ai/api/v1", "protocol": "openai", "default_model": "openai/gpt-4.1-mini"},
+    {"id": "deepseek", "name": "DeepSeek", "base_url": "https://api.deepseek.com/v1", "protocol": "openai", "default_model": "deepseek-chat"},
+    {"id": "groq", "name": "Groq", "base_url": "https://api.groq.com/openai/v1", "protocol": "openai", "default_model": "llama-3.3-70b-versatile"},
+    {"id": "xai", "name": "xAI", "base_url": "https://api.x.ai/v1", "protocol": "openai", "default_model": "grok-3-mini"},
+    {"id": "together", "name": "Together AI", "base_url": "https://api.together.xyz/v1", "protocol": "openai", "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo"},
+    {"id": "fireworks", "name": "Fireworks AI", "base_url": "https://api.fireworks.ai/inference/v1", "protocol": "openai", "default_model": "accounts/fireworks/models/llama-v3p3-70b-instruct"},
+    {"id": "cerebras", "name": "Cerebras", "base_url": "https://api.cerebras.ai/v1", "protocol": "openai", "default_model": "llama-3.3-70b"},
+    {"id": "ollama", "name": "Ollama (local)", "base_url": "http://localhost:11434/v1", "models_url": "http://localhost:11434/api/tags", "protocol": "openai", "default_model": "llama3.2"},
 ]
 PROVIDER_MAP = {item["id"]: item for item in PROVIDERS}
 
@@ -41,9 +38,8 @@ PROVIDER_MAP = {item["id"]: item for item in PROVIDERS}
 class ConfigPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider: str
-    model: str = Field(min_length=1, max_length=160)
+    model: str = Field(default="", max_length=160)
     api_key: str = Field(default="", max_length=4096)
-    base_url: str = Field(default="", max_length=2048)
 
 
 class ChatPayload(BaseModel):
@@ -76,30 +72,69 @@ def _config() -> dict[str, Any] | None:
             key = connections._fernet().decrypt(row["encrypted_api_key"]).decode()
         except Exception as error:
             raise RuntimeError("Could not decrypt the saved AI key. Check the Elastic Lens encryption key.") from error
-    return {"provider": row["provider"], "model": row["model"], "base_url": row["base_url"], "api_key": key}
+    return {"provider": row["provider"], "model": row["model"], "base_url": PROVIDER_MAP.get(row["provider"], {}).get("base_url", ""), "api_key": key}
 
 
 def _public(config: dict[str, Any] | None) -> dict[str, Any]:
     if not config:
         return {"configured": False, "provider": None, "model": None, "has_api_key": False}
-    return {"configured": True, "provider": config["provider"], "model": config["model"], "base_url": config["base_url"], "has_api_key": bool(config["api_key"])}
+    return {"configured": True, "provider": config["provider"], "model": config["model"], "has_api_key": bool(config["api_key"])}
 
 
-def _base_url(provider: str, value: str) -> str:
-    base = value.strip().rstrip("/") or PROVIDER_MAP[provider]["base_url"]
-    parsed = urlparse(base)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
-        raise ValueError("Enter a valid provider HTTP(S) base URL without embedded credentials.")
-    if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
-        raise ValueError("Remote AI providers must use HTTPS. HTTP is allowed for localhost.")
-    return base
+def _base_url(provider: str) -> str:
+    """Return the trusted endpoint for a built-in provider; never accept it from the client."""
+    return PROVIDER_MAP[provider]["base_url"]
+
+
+def _model_id(item: dict[str, Any]) -> str:
+    value = item.get("id") or item.get("name") or ""
+    return str(value).removeprefix("models/").strip()
+
+
+def _fetch_models(provider: str, api_key: str) -> list[str]:
+    """Fetch model IDs using the selected provider's own model catalogue API."""
+    item = PROVIDER_MAP[provider]
+    if provider == "ollama":
+        response = httpx.get(item["models_url"], timeout=20)
+        response.raise_for_status()
+        return sorted({model["name"] for model in response.json().get("models", []) if model.get("name")})
+    if provider == "anthropic":
+        response = httpx.get(
+            "https://api.anthropic.com/v1/models",
+            headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
+            params={"limit": 100},
+            timeout=20,
+        )
+    elif provider == "gemini":
+        response = httpx.get(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            headers={"x-goog-api-key": api_key},
+            params={"pageSize": 100},
+            timeout=20,
+        )
+    else:
+        headers = {"Authorization": f"Bearer {api_key}"}
+        if provider == "openrouter":
+            headers.update({"HTTP-Referer": "https://github.com/faatimamir/elastic-lens", "X-Title": "Elastic Lens"})
+        response = httpx.get(item["base_url"] + "/models", headers=headers, timeout=20)
+    response.raise_for_status()
+    payload = response.json()
+    records = payload.get("data", payload.get("models", []))
+    if provider == "gemini":
+        records = [model for model in records if "generateContent" in model.get("supportedGenerationMethods", [])]
+    models = {_model_id(model) for model in records if isinstance(model, dict)}
+    return sorted(model for model in models if model)
+
+
+def _resolve_model(provider: str, model: str) -> str:
+    return model.strip() or PROVIDER_MAP[provider]["default_model"]
 
 
 def _provider_call(config: dict[str, Any], system: str, user: str) -> str:
     provider = config["provider"]
-    base = config["base_url"]
+    base = _base_url(provider)
     key = config["api_key"]
-    model = config["model"]
+    model = _resolve_model(provider, config["model"])
     if provider == "anthropic":
         response = httpx.post(
             base + "/v1/messages",
@@ -194,23 +229,43 @@ def providers() -> dict[str, Any]:
     return {"providers": PROVIDERS, "config": _public(_config())}
 
 
+@router.post("/models")
+def available_models(payload: ConfigPayload) -> dict[str, Any]:
+    provider = payload.provider.strip().lower()
+    if provider not in PROVIDER_MAP:
+        raise HTTPException(status_code=400, detail="Unsupported AI provider.")
+    key = payload.api_key.strip()
+    if not key and provider != "ollama":
+        current = _config()
+        key = current["api_key"] if current and current["provider"] == provider else ""
+    if provider != "ollama" and not key:
+        raise HTTPException(status_code=400, detail="Enter the provider API key to load its models.")
+    try:
+        return {"models": _fetch_models(provider, key), "default_model": PROVIDER_MAP[provider]["default_model"]}
+    except httpx.HTTPStatusError as error:
+        raise HTTPException(status_code=502, detail=f"Provider model catalogue returned HTTP {error.response.status_code}. Check the API key and provider access.") from error
+    except httpx.HTTPError as error:
+        raise HTTPException(status_code=502, detail=f"Could not load models from provider: {error.__class__.__name__}") from error
+
+
 @router.put("/config")
 def save_config(payload: ConfigPayload) -> dict[str, Any]:
     provider = payload.provider.strip().lower()
     if provider not in PROVIDER_MAP:
         raise HTTPException(status_code=400, detail="Unsupported AI provider.")
     try:
-        base = _base_url(provider, payload.base_url)
+        base = _base_url(provider)
         current = _config()
         key = payload.api_key.strip() or (current["api_key"] if current and current["provider"] == provider else "")
         if provider != "ollama" and not key:
             raise ValueError("Enter an API key for the selected provider.")
+        model = _resolve_model(provider, payload.model)
         encrypted = connections._fernet().encrypt(key.encode()) if key else None
         with _db() as db:
             db.execute("""INSERT INTO agent_config(id,provider,model,base_url,encrypted_api_key)
                 VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET provider=excluded.provider,
                 model=excluded.model,base_url=excluded.base_url,encrypted_api_key=excluded.encrypted_api_key""",
-                (provider, payload.model.strip(), base, encrypted))
+                (provider, model, base, encrypted))
         return _public(_config())
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
@@ -224,11 +279,14 @@ def test_provider(payload: ConfigPayload) -> dict[str, Any]:
     if provider not in PROVIDER_MAP:
         raise HTTPException(status_code=400, detail="Unsupported AI provider.")
     try:
-        base = _base_url(provider, payload.base_url)
+        base = _base_url(provider)
         key = payload.api_key.strip()
+        if not key and provider != "ollama":
+            current = _config()
+            key = current["api_key"] if current and current["provider"] == provider else ""
         if provider != "ollama" and not key:
             raise ValueError("Enter an API key to test this provider.")
-        result = _provider_call({"provider": provider, "model": payload.model.strip(), "base_url": base, "api_key": key}, "Reply with the single word OK.", "Test connection")
+        result = _provider_call({"provider": provider, "model": _resolve_model(provider, payload.model), "base_url": base, "api_key": key}, "Reply with the single word OK.", "Test connection")
         return {"connected": True, "message": result[:120]}
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
